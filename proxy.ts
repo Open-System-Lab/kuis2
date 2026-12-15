@@ -16,6 +16,12 @@ export function proxy(request: NextRequest) {
 	}
 	const pathname = request.nextUrl.pathname;
 	if (isPublicPath(pathname)) return NextResponse.next();
+	// Guests need the active-renderer manifest and plugin static assets to
+	// draw ```scratch fences in the mirror; only read-only GETs are public.
+	const guestRendererRead = request.method === "GET" || request.method === "HEAD";
+	if (guestRendererRead && (pathname === "/api/plugins" || /^\/api\/plugins\/[^/]+\/assets\//.test(pathname))) {
+		return NextResponse.next();
+	}
 	const isApi = pathname.startsWith("/api");
 	if (!hostPassword()) {
 		return isApi
