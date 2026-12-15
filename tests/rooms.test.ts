@@ -171,6 +171,29 @@ test("guest transcript never leaks turns after an unrevealed active question", (
 	assert.ok(str.includes("What is the capital of France?"));
 });
 
+test("room aggregate answer is the majority guest pick, not a host answer", () => {
+	const created: any = rooms.createRoom(chatId); // chat_test_1 already has a room
+	const code: string = created.room.code;
+	const q: any = rooms.syncRoomQuestion(code);
+	if (!q) return;
+	const letters = q.payload.options.map((o: any) => o.letter);
+	const correct = q.payload.correctLetters?.[0];
+	const wrong = letters.find((l: string) => l !== correct);
+	const answers = [
+		{ question_id: q.id, guest_id: "g1", letters: [correct], text: null, confidence: 90, thinking: "right", created_at: 1 },
+		{ question_id: q.id, guest_id: "g2", letters: [wrong], text: null, confidence: 30, thinking: "wrong", created_at: 2 },
+		{ question_id: q.id, guest_id: "g3", letters: [correct], text: null, confidence: 60, thinking: "right too", created_at: 3 },
+	];
+	const agg: any = rooms.buildRoomAggregateAnswer(q, answers as any, new Map([["g1", "Sari"], ["g2", "Budi"], ["g3", "Rina"]]));
+	assert.equal(agg.answers.length, 1);
+	const chosen = q.payload.options.find((o: any) => o.letter === correct);
+	assert.equal(agg.answers[0].value, chosen.value);
+	assert.equal(agg.confidence, 60);
+	assert.equal(agg.correct, true);
+	assert.ok(String(agg.thinking).includes("Sari"));
+	assert.ok(String(agg.thinking).includes("Budi"));
+});
+
 test("a newer pending question call replaces the active room question", () => {
 	const cid = "chat_test_3";
 	const rec = {

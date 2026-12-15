@@ -13,7 +13,7 @@ import { PATHS } from "../../config.ts";
 import { pendingQuestionOf, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { parseQuestionInput } from "../core/tool-parts.ts";
-import { questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
+import { dismissedAnswer, questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
 
 export type RoomKind = "quiz" | "ask" | "explain";
 export interface RoomOption { letter: string; label: string; value: string }
@@ -39,6 +39,7 @@ interface QuestionRow {
 	payload: QuestionPayload;
 	created_at: number;
 	revealed_at: number | null;
+	resolved_at: number | null;
 }
 interface GuestRow { id: string; code: string; name: string; created_at: number }
 interface AnswerRow { question_id: number; guest_id: string; letters: string[]; text: string | null; confidence: number | null; thinking: string | null; created_at: number }
@@ -99,6 +100,7 @@ export function roomDb(): DatabaseSync {
 		);
 	`);
 	dbSingleton = db;
+	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }
 	return db;
 }
 
@@ -231,6 +233,7 @@ function rowToQuestion(r: Record<string, unknown>): QuestionRow {
 		payload: JSON.parse(String(r.payload)) as QuestionPayload,
 		created_at: Number(r.created_at),
 		revealed_at: r.revealed_at === null || r.revealed_at === undefined ? null : Number(r.revealed_at),
+		resolved_at: r.resolved_at === null || r.resolved_at === undefined ? null : Number(r.resolved_at),
 	};
 }
 
@@ -351,6 +354,171 @@ export function revealQuestion(code: string, questionId?: number):
 		roomDb().prepare("UPDATE questions SET revealed_at = ? WHERE id = ?").run(Date.now(), q.id);
 	}
 	return { ok: true, questionId: q.id };
+}
+
+// ─── resolving the host session's pending question from the room ──────────
+// The host never answers. When the host reveals/advances, the room layer
+// builds the learner answer FROM GUEST ANSWERS (or an explicit Skip) and
+// hands it to ll's own single-writer turn path. A guest answer POST still
+// writes only the room DB — this runs only on an explicit host action and
+// only when no host turn is in flight.
+
+export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], names: Map<string, string>): Record<string, unknown> {
+	const options = q.payload.options;
+	const now = new Date().toISOString();
+	const confs = answers.map((a) => a.confidence).filter((c): c is number => typeof c === "number");
+	const meanConfidence = confs.length ? Math.round(confs.reduce((s, c) => s + c, 0) / confs.length) : undefined;
+	const counts = new Map<string, number>();
+	for (const o of options) counts.set(o.letter, 0);
+	for (const a of answers) for (const l of a.letters) if (counts.has(l)) counts.set(l, (counts.get(l) ?? 0) + 1);
+	let picked: string[] = [];
+	if (q.payload.mode === "text") {
+		const texts = answers.map((a) => a.text?.trim()).filter((t): t is string => !!t);
+		const textCounts = new Map<string, number>();
+		for (const t of texts) textCounts.set(t, (textCounts.get(t) ?? 0) + 1);
+		const topText = [...textCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+		const summary = `Room answers: ${answers.map((a) => `${names.get(a.guest_id) ?? "Guest"}: ${a.text ?? a.thinking ?? "(no text)"}`).join("; ")}` + (meanConfidence !== undefined ? ` (mean confidence ${meanConfidence}%)` : "");
+		return {
+			kind: q.payload.kind,
+			tool: q.payload.tool,
+			questionText: q.payload.question,
+			dontKnow: false,
+			answers: [],
+			...(topText ? { text: topText } : {}),
+			thinking: summary,
+			answeredAt: now,
+		};
+	}
+	if (q.payload.multiSelect) {
+		const top = Math.max(0, ...counts.values());
+		picked = options.filter((o) => (counts.get(o.letter) ?? 0) === top && top > 0).map((o) => o.letter);
+		const majority = Math.ceil(answers.length / 2);
+		const majorityPicked = options.filter((o) => (counts.get(o.letter) ?? 0) >= majority).map((o) => o.letter);
+		if (majorityPicked.length > 0) picked = majorityPicked;
+	} else {
+		let best = -1;
+		for (const o of options) {
+			const c = counts.get(o.letter) ?? 0;
+			if (c > best) { best = c; picked = [o.letter]; }
+		}
+		if (best <= 0) picked = [];
+	}
+	const selected = picked.map((letter) => {
+		const idx = options.findIndex((o) => o.letter === letter);
+		const opt = options[idx]!;
+		return { label: opt.label, value: opt.value, index: idx + 1 };
+	});
+	const correctLetters = q.payload.correctLetters ?? [];
+	const correctIndices = correctLetters.map((l) => options.findIndex((o) => o.letter === l) + 1).filter((i) => i > 0);
+	const correct = q.payload.kind === "quiz" && correctIndices.length > 0
+		? selected.length === correctIndices.length && selected.every((s) => correctIndices.includes(s.index))
+		: undefined;
+	const pickSummary = options.map((o) => {
+		const pickers = answers.filter((a) => a.letters.includes(o.letter)).map((a) => names.get(a.guest_id) ?? "Guest");
+		return `${o.letter}: ${counts.get(o.letter) ?? 0}${pickers.length ? ` (${pickers.join(", ")})` : ""}`;
+	}).join(" · ");
+	const thinking = `Room answers (${answers.length} guest${answers.length === 1 ? "" : "s"}): ${pickSummary}.` +
+		(meanConfidence !== undefined ? ` Mean confidence ${meanConfidence}%.` : "") +
+		(answers.some((a) => a.thinking) ? ` Guest thinking: ${answers.filter((a) => a.thinking).map((a) => `${names.get(a.guest_id) ?? "Guest"} — "${a.thinking!.slice(0, 200)}"`).join("; ")}` : "");
+	return {
+		kind: q.payload.kind,
+		tool: q.payload.tool,
+		questionText: q.payload.question,
+		options: options.map((o, i) => ({ index: i + 1, label: o.label })),
+		dontKnow: false,
+		answers: selected,
+		...((q.payload.kind === "quiz" || q.payload.kind === "explain") ? {
+			correctIndices,
+			...(q.payload.explanation !== undefined ? { explanation: q.payload.explanation } : {}),
+			...(correct !== undefined ? { correct } : {}),
+		} : {}),
+		...(meanConfidence !== undefined ? { confidence: meanConfidence } : {}),
+		thinking,
+		answeredAt: now,
+	};
+}
+
+async function submitQuestionResolution(room: Room, q: QuestionRow, answer: Record<string, unknown>):
+	Promise<{ ok: boolean; status?: number; already?: boolean; error?: string }> {
+	const record = readChatRecord(room.chatId);
+	const pending = record?.messages ? pendingQuestionOf(record.messages) : null;
+	if (!pending || pending.toolCallId !== q.tool_call_id) {
+		// Already resolved in the ll record (legacy host answer or earlier skip).
+		if (q.resolved_at === null) roomDb().prepare("UPDATE questions SET resolved_at = ? WHERE id = ?").run(Date.now(), q.id);
+		return { ok: true, already: true };
+	}
+	try {
+		const { handleChatInput } = await import("./chat-handler.ts");
+		const res = await handleChatInput(room.chatId, {
+			type: "answer",
+			toolCallId: q.tool_call_id,
+			answer: answer as never,
+		});
+		if (!res.ok) {
+			let message = "Could not submit room answer";
+			try { const body = await res.json() as { error?: string }; if (body?.error) message = body.error; } catch { /* ignore */ }
+			return { ok: false, status: res.status, error: message };
+		}
+		roomDb().prepare("UPDATE questions SET resolved_at = ? WHERE id = ?").run(Date.now(), q.id);
+		return { ok: true };
+	} catch (err) {
+		return { ok: false, status: 500, error: err instanceof Error ? err.message : "Could not resolve question" };
+	}
+}
+
+function getQuestionRow(code: string, questionId?: number): QuestionRow | null {
+	const room = getRoomByCode(code);
+	if (!room) return null;
+	if (questionId === undefined) return syncRoomQuestion(room.code);
+	const r = roomDb().prepare("SELECT * FROM questions WHERE id = ? AND code = ?").get(questionId, room.code) as Record<string, unknown> | undefined;
+	return r ? rowToQuestion(r) : null;
+}
+
+/** Host Reveal: reveals the explanation to guests; with guest answers it also
+ *  advances the host session with the room aggregate. With zero answers it
+ *  waits (unless force=true, an explicit host action that resolves the
+ *  pending question as skipped so the turn never stalls silently). */
+export async function hostRevealRoom(code: string, questionId?: number, force = false):
+	Promise<{ ok: true; questionId: number; revealed: boolean; resolved: boolean; resolution?: Record<string, unknown> } | { ok: false; status: number; error: string; error2?: string }> {
+	const room = getRoomByCode(code);
+	if (!room) return { ok: false, status: 404, error: "No such room" };
+	const q = getQuestionRow(room.code, questionId);
+	if (!q) return { ok: false, status: 404, error: "No question yet" };
+	if (q.revealed_at === null) roomDb().prepare("UPDATE questions SET revealed_at = ? WHERE id = ?").run(Date.now(), q.id);
+	const answers = answersFor(q.id);
+	let resolution: Record<string, unknown> | undefined;
+	let resolved = q.resolved_at !== null;
+	if (q.resolved_at === null) {
+		if (answers.length > 0) {
+			const names = new Map(listGuests(room.code).map((g) => [g.id, g.name]));
+			const agg = buildRoomAggregateAnswer(q, answers, names);
+			const r = await submitQuestionResolution(room, q, agg);
+			if (!r.ok) return { ok: false, status: r.status ?? 409, error: r.error ?? "Could not resolve question" };
+			resolution = r as unknown as Record<string, unknown>;
+			resolved = true;
+		} else if (force) {
+			const r = await submitQuestionResolution(room, q, dismissedAnswer(q.payload.kind, q.payload.question) as unknown as Record<string, unknown>);
+			if (!r.ok) return { ok: false, status: r.status ?? 409, error: r.error ?? "Could not skip question" };
+			resolution = r as unknown as Record<string, unknown>;
+			resolved = true;
+		}
+	}
+	return { ok: true, questionId: q.id, revealed: true, resolved, ...(resolution ? { resolution } : {}) };
+}
+
+/** Host Skip: advance past the pending question without a guest answer
+ *  (ll receives an explicit dismissed/skipped result — never an auto-answer). */
+export async function skipRoomQuestion(code: string, questionId?: number, reveal = false):
+	Promise<{ ok: true; questionId: number; resolved: boolean; resolution?: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+	const room = getRoomByCode(code);
+	if (!room) return { ok: false, status: 404, error: "No such room" };
+	const q = getQuestionRow(room.code, questionId);
+	if (!q) return { ok: false, status: 404, error: "No question yet" };
+	if (reveal && q.revealed_at === null) roomDb().prepare("UPDATE questions SET revealed_at = ? WHERE id = ?").run(Date.now(), q.id);
+	if (q.resolved_at !== null) return { ok: true, questionId: q.id, resolved: true };
+	const r = await submitQuestionResolution(room, q, dismissedAnswer(q.payload.kind, q.payload.question) as unknown as Record<string, unknown>);
+	if (!r.ok) return { ok: false, status: r.status ?? 409, error: r.error ?? "Could not skip question" };
+	return { ok: true, questionId: q.id, resolved: true, resolution: r as unknown as Record<string, unknown> };
 }
 
 // ─── AI reaction (same gateway as ll: 9router custom provider) ─────────────
@@ -582,6 +750,7 @@ export function hostState(code: string): Record<string, unknown> | null {
 			correctLetters: question.payload.correctLetters ?? null,
 			correctValues: question.payload.correctValues ?? null,
 			revealed: question.revealed_at !== null,
+			resolved: question.resolved_at !== null,
 		} : null,
 		distribution: dist,
 		answers: answers.map((a) => ({ guestId: a.guestId, name: a.name, letters: a.letters, confidence: a.confidence, thinking: a.thinking, text: a.text, createdAt: a.createdAt })),

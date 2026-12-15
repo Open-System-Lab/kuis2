@@ -23,6 +23,7 @@ interface HostState {
 		multiSelect: boolean;
 		options: { letter: string; label: string; value: string }[];
 		revealed: boolean;
+		resolved?: boolean;
 		explanation?: string | null;
 		correctLetters?: string[] | null;
 	} | null;
@@ -93,6 +94,21 @@ export function RoomPanel({ chatId, title }: { chatId: string; title: string }) 
 		setBusy(true);
 		try {
 			const res = await fetch("/api/room/reveal", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ code, questionId: state?.question?.id, force: (state?.answeredCount ?? 0) === 0 }),
+			});
+			if (res.ok) setState(await res.json() as HostState);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const skip = async () => {
+		if (!code || busy) return;
+		setBusy(true);
+		try {
+			const res = await fetch("/api/room/skip", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ code, questionId: state?.question?.id }),
@@ -192,15 +208,36 @@ export function RoomPanel({ chatId, title }: { chatId: string; title: string }) 
 											<MessageResponse>{q.explanation}</MessageResponse>
 										</div>
 									)}
-									<button
-										type="button"
-										data-testid="room-reveal"
-										disabled={q.revealed || busy}
-										onClick={() => void reveal()}
-										className="min-h-10 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"
-									>
-										{q.revealed ? "Revealed" : busy ? "Revealing…" : "Reveal explanation"}
-									</button>
+									{q.resolved ? (
+										<div data-testid="room-resolved" className="text-xs font-medium text-green-500">Resolved ✓ — waiting for the next question…</div>
+									) : (
+										<>
+											{q.revealed && <div className="text-xs font-medium text-green-500">Revealed ✓</div>}
+											<div className="flex flex-wrap gap-2">
+												<button
+													type="button"
+													data-testid="room-reveal"
+													disabled={q.revealed || busy}
+													onClick={() => void reveal()}
+													className="min-h-10 flex-1 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"
+												>
+													{q.revealed ? "Revealed" : busy ? "Working…" : state.answeredCount > 0 ? "Reveal & continue" : "Force reveal"}
+												</button>
+												<button
+													type="button"
+													data-testid="room-skip"
+													disabled={busy}
+													onClick={() => void skip()}
+													className="min-h-10 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50"
+												>
+													Skip
+												</button>
+											</div>
+											{state.answeredCount === 0 && (
+												<div className="text-[11px] text-muted-foreground">No guest answers yet — the question waits. Force reveal advances without a learner answer (skipped); Skip advances without revealing.</div>
+											)}
+										</>
+									)}
 								</div>
 							)}
 							{state.answers.length > 0 && (
