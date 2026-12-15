@@ -152,7 +152,7 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 	}
 
 	return (
-		<div data-guest-room="" className="flex h-dvh flex-col bg-background text-foreground">
+		<div data-guest-room="" className="flex h-dvh w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-background text-foreground">
 			<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-3">
 				<span data-testid="guest-code" className="rounded-full border border-border px-2.5 py-0.5 font-mono text-xs tracking-[0.18em]">{code}</span>
 				<span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{state?.title ?? title}</span>
