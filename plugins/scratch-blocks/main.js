@@ -18,7 +18,6 @@ const COPY_RESET_MS = 1400;
 
 // Indonesian locale (secondary): teach it the dialect's Scratch 3 names.
 const locale = JSON.parse(JSON.stringify(idLocale));
-locale.commands.CONTROL_IF = "jika %1 maka";
 locale.commands.CONTROL_ELSE = "selain itu";
 locale.commands.CONTROL_FOREVER = "selalu";
 locale.commands.CONTROL_REPEAT = "ulangi %1";
@@ -38,7 +37,11 @@ locale.aliases = Object.assign({}, locale.aliases || {}, {
   "benda %1 dari %2": "DATA_ITEMOFLIST",
   "hapus semua dari %1": "DATA_DELETEALLOFLIST",
 });
-scratchblocks.loadLanguages({ id: locale });
+try {
+  scratchblocks.loadLanguages({ id: locale });
+} catch (error) {
+  console.error("[scratch-blocks] Failed to load Indonesian locale; Indonesian fences will fall back to English.", error);
+}
 
 /** Split optional `caption:` metadata from the block script. */
 function readFence(source) {
@@ -427,7 +430,7 @@ function normaliseIndonesian(script) {
     } else if ((m = /^ulangi\s+(.+?)(?:\s+kali)?$/i.exec(line))) {
       line = `ulangi ${fmtInputId(m[1])}`;
     } else if ((m = /^jika\s+(.+?)(?:\s+maka)?$/i.exec(line))) {
-      line = `jika ${fmtCondId(m[1])} maka`;
+      line = `jika ${fmtCondId(m[1])}`;
     } else if ((m = /^(katakan|pikirkan|berpikir)\s+(.+?)\s+selama\s+(.+?)\s*(?:dtk|detik)$/i.exec(line))) {
       const verb = m[1].toLowerCase() === "berpikir" ? "pikirkan" : m[1].toLowerCase();
       line = `${verb} ${fmtInputId(m[2])} selama ${fmtInputId(m[3])} detik`;

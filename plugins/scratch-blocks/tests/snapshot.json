@@ -7,12 +7,12 @@
   },
   {
    "name": "chat_mxoo2i24_936aad75.json#1",
-   "source": "caption: Math Quiz - Timer and list \u2014 skrip utama (Avery)\nwhen green flag clicked\nset [Score] to (0)\nrepeat (3)\n  add (item (1) of [Multiiplicands]) to [Multipliers]\n  change [Score] by (1)\n",
+   "source": "caption: Math Quiz - Timer and list — skrip utama (Avery)\nwhen green flag clicked\nset [Score] to (0)\nrepeat (3)\n  add (item (1) of [Multiiplicands]) to [Multipliers]\n  change [Score] by (1)\n",
    "expected": true
   },
   {
    "name": "chat_mxoo2i24_936aad75.json#2",
-   "source": "caption: Math Quiz - Timer and list \u2014 skrip utama (Avery)\nketika bendera hijau diklik\natur [Score] ke (0)\nulangi (3)\n  masukkan (item (1) dari [Multiiplicands]) ke [Multipliers]\n  ubah [Score] oleh (1)\n",
+   "source": "caption: Math Quiz - Timer and list — skrip utama (Avery)\nketika bendera hijau diklik\natur [Score] ke (0)\nulangi (3)\n  masukkan (item (1) dari [Multiiplicands]) ke [Multipliers]\n  ubah [Score] oleh (1)\n",
    "expected": true
   },
   {
@@ -27,7 +27,7 @@
   },
   {
    "name": "chat_mxolf6dx_3515a194.json#5",
-   "source": "caption: Math Quiz \u2014 skor\nketika bendera hijau diklik\n  atur Score ke 0\n  ulangi 10\n    jika Score > 7 maka\n      katakan \"Excellent work\" selama 2 dtk\n    selain itu\n      katakan \"Keep practicing\" selama 2 dtk\n",
+   "source": "caption: Math Quiz — skor\nketika bendera hijau diklik\n  atur Score ke 0\n  ulangi 10\n    jika Score > 7 maka\n      katakan \"Excellent work\" selama 2 dtk\n    selain itu\n      katakan \"Keep practicing\" selama 2 dtk\n",
    "expected": true
   },
   {
@@ -44,7 +44,7 @@
   },
   {
    "name": "en-when-bolt",
-   "source": "caption: Math Quiz - Timer and list - main\nwhen \u2691 clicked\nset [Score] to (0)",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen ⚑ clicked\nset [Score] to (0)",
    "expected": true
   },
   {
@@ -300,6 +300,211 @@
   {
    "name": "id-goto",
    "source": "caption: A - B\npergi ke x: 0 y: 0",
+   "expected": true
+  },
+  {
+   "name": "id-flag",
+   "source": "caption: Uji - id-flag\nketika bendera hijau diklik\nkatakan [Hai]",
+   "expected": true
+  },
+  {
+   "name": "id-key",
+   "source": "caption: Uji - id-key\nketika tombol [spasi] ditekan\nkatakan [Hai]",
+   "expected": true
+  },
+  {
+   "name": "id-click",
+   "source": "caption: Uji - id-click\nketika sprite ini diklik\nkatakan [Hai]",
+   "expected": true
+  },
+  {
+   "name": "id-set",
+   "source": "caption: Uji - id-set\natur [x] ke (0)",
+   "expected": true
+  },
+  {
+   "name": "id-change",
+   "source": "caption: Uji - id-change\nubah [x] oleh (1)",
+   "expected": true
+  },
+  {
+   "name": "id-size",
+   "source": "caption: Uji - id-size\natur ukuran ke (100)",
+   "expected": true
+  },
+  {
+   "name": "id-backdrop",
+   "source": "caption: Uji - id-backdrop\nganti latar ke [normal]",
+   "expected": true
+  },
+  {
+   "name": "id-costume",
+   "source": "caption: Uji - id-costume\nganti kostum ke [baju]",
+   "expected": true
+  },
+  {
+   "name": "id-nextcostume",
+   "source": "caption: Uji - id-nextcostume\nkostum berikutnya",
+   "expected": true
+  },
+  {
+   "name": "id-say-for",
+   "source": "caption: Uji - id-say-for\nkatakan [Hai] selama (2) detik",
+   "expected": true
+  },
+  {
+   "name": "id-think-for",
+   "source": "caption: Uji - id-think-for\npikirkan [Hai] selama (2) detik",
+   "expected": true
+  },
+  {
+   "name": "id-stop",
+   "source": "caption: Uji - id-stop\nberhenti [skrip ini]",
+   "expected": true
+  },
+  {
+   "name": "id-forever",
+   "source": "caption: Uji - id-forever\nselalu\n  gerak (10) langkah",
+   "expected": true
+  },
+  {
+   "name": "id-repeat",
+   "source": "caption: Uji - id-repeat\nulangi (3)\n  gerak (10) langkah",
+   "expected": true
+  },
+  {
+   "name": "id-if-else",
+   "source": "caption: Uji - id-if-else\njika <(hitungan) > (4)>\n  katakan [Hai]\nselain itu\n  katakan [Tidak]",
+   "expected": true
+  },
+  {
+   "name": "id-if-legacy-maka",
+   "source": "caption: Uji - id-if-legacy-maka\njika <(hitungan) > (4)> maka\n  katakan [Hai]\nselain itu\n  katakan [Tidak]",
+   "expected": true
+  },
+  {
+   "name": "id-show",
+   "source": "caption: Uji - id-show\ntampilkan",
+   "expected": true
+  },
+  {
+   "name": "id-hide",
+   "source": "caption: Uji - id-hide\nsembunyikan",
+   "expected": true
+  },
+  {
+   "name": "id-sound",
+   "source": "caption: Uji - id-sound\nmainkan suara [Coin] sampai selesai",
+   "expected": true
+  },
+  {
+   "name": "id-size-percent-refuted",
+   "source": "caption: Uji - id-size-percent-refuted\natur ukuran ke (100) %",
+   "expected": false
+  },
+  {
+   "name": "id-hentikan-refuted",
+   "source": "caption: Uji - id-hentikan-refuted\nhentikan [skrip ini]",
+   "expected": false
+  },
+  {
+   "name": "en-flag",
+   "source": "caption: Test - en-flag\nwhen green flag clicked\nsay [Hi]",
+   "expected": true
+  },
+  {
+   "name": "en-click",
+   "source": "caption: Test - en-click\nwhen this sprite clicked\nsay [Hi]",
+   "expected": true
+  },
+  {
+   "name": "en-key",
+   "source": "caption: Test - en-key\nwhen [space] key pressed\nsay [Hi]",
+   "expected": true
+  },
+  {
+   "name": "en-set",
+   "source": "caption: Test - en-set\nset [points] to (0)",
+   "expected": true
+  },
+  {
+   "name": "en-change",
+   "source": "caption: Test - en-change\nchange [points] by (1)",
+   "expected": true
+  },
+  {
+   "name": "en-size",
+   "source": "caption: Test - en-size\nset size to (100) %",
+   "expected": true
+  },
+  {
+   "name": "en-backdrop",
+   "source": "caption: Test - en-backdrop\nswitch backdrop to [normal]",
+   "expected": true
+  },
+  {
+   "name": "en-costume",
+   "source": "caption: Test - en-costume\nswitch costume to [baju]",
+   "expected": true
+  },
+  {
+   "name": "en-nextcostume",
+   "source": "caption: Test - en-nextcostume\nnext costume",
+   "expected": true
+  },
+  {
+   "name": "en-wait",
+   "source": "caption: Test - en-wait\nwait (0.3) seconds",
+   "expected": true
+  },
+  {
+   "name": "en-think-for",
+   "source": "caption: Test - en-think-for\nthink [Hi] for (2) seconds",
+   "expected": true
+  },
+  {
+   "name": "en-stop",
+   "source": "caption: Test - en-stop\nstop [this script]",
+   "expected": true
+  },
+  {
+   "name": "en-forever",
+   "source": "caption: Test - en-forever\nforever\n  move (10) steps",
+   "expected": true
+  },
+  {
+   "name": "en-repeat",
+   "source": "caption: Test - en-repeat\nrepeat (3)\n  move (10) steps",
+   "expected": true
+  },
+  {
+   "name": "en-if-else",
+   "source": "caption: Test - en-if-else\nif <(points) > (7)> then\n  say [Hi]\nelse\n  say [No]",
+   "expected": true
+  },
+  {
+   "name": "en-move",
+   "source": "caption: Test - en-move\nmove (10) steps",
+   "expected": true
+  },
+  {
+   "name": "en-goto",
+   "source": "caption: Test - en-goto\ngo to x: (0) y: (0)",
+   "expected": true
+  },
+  {
+   "name": "en-show",
+   "source": "caption: Test - en-show\nshow",
+   "expected": true
+  },
+  {
+   "name": "en-hide",
+   "source": "caption: Test - en-hide\nhide",
+   "expected": true
+  },
+  {
+   "name": "en-sound",
+   "source": "caption: Test - en-sound\nplay sound [Coin] until done",
    "expected": true
   }
  ]
