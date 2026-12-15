@@ -260,21 +260,26 @@ export function latestQuestion(code: string): QuestionRow | null {
 	return r ? rowToQuestion(r) : null;
 }
 
+function cleanText(s: unknown): unknown {
+	// Some models emit literal "\n" escapes inside JSON strings; render them as newlines.
+	return typeof s === "string" ? s.replace(/\\n/g, "\n") : s;
+}
+
 export function safeQuestion(q: QuestionRow): Record<string, unknown> {
 	const base: Record<string, unknown> = {
 		id: q.id,
 		toolCallId: q.tool_call_id,
 		tool: q.tool,
 		kind: q.payload.kind,
-		question: q.payload.question,
-		...(q.payload.context ? { context: q.payload.context } : {}),
+		question: cleanText(q.payload.question),
+		...(q.payload.context ? { context: cleanText(q.payload.context) } : {}),
 		mode: q.payload.mode,
 		multiSelect: q.payload.multiSelect,
-		options: q.payload.options,
+		options: q.payload.options.map((o) => ({ ...o, label: cleanText(o.label) })),
 		revealed: q.revealed_at !== null,
 	};
 	if (q.revealed_at !== null) {
-		if (q.payload.explanation !== undefined) base.explanation = q.payload.explanation;
+		if (q.payload.explanation !== undefined) base.explanation = cleanText(q.payload.explanation);
 		if (q.payload.correctLetters) base.correctLetters = q.payload.correctLetters;
 		if (q.payload.correctValues) base.correctValues = q.payload.correctValues;
 	}
@@ -573,7 +578,7 @@ export function hostState(code: string): Record<string, unknown> | null {
 		reaction,
 		question: question ? {
 			...safeQuestion(question),
-			explanation: question.payload.explanation ?? null,
+			explanation: question.payload.explanation === undefined ? null : cleanText(question.payload.explanation),
 			correctLetters: question.payload.correctLetters ?? null,
 			correctValues: question.payload.correctValues ?? null,
 			revealed: question.revealed_at !== null,
