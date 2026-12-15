@@ -14,6 +14,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { cn } from "@/lib/utils";
 
 interface HostQuestionState {
 	code: string;
@@ -28,10 +29,13 @@ interface HostQuestionState {
 		options: { letter: string; label: string; value: string }[];
 		revealed: boolean;
 		resolved?: boolean;
+		explanation?: string | null;
+		correctLetters?: string[] | null;
 	} | null;
 	distribution: { letter: string; label: string; count: number; names: string[] }[];
 	answeredCount: number;
 	meanConfidence: number | null;
+	reaction: string | null;
 	guests: { id: string; name: string }[];
 }
 
@@ -68,6 +72,7 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 	const total = state?.guests.length ?? 0;
 	const label = q ? (q.tool === "probe" ? "Probe" : q.tool === "recall" ? "Recall" : q.kind === "quiz" ? "Check" : q.kind === "explain" ? "Explain" : "Question") : tool;
 	const distByLetter = new Map((state?.distribution ?? []).map((d) => [d.letter, d]));
+	const correctSet = new Set(q?.correctLetters ?? []);
 	const summary = q
 		? (() => {
 			const plain = q.question.replace(/\s+/g, " ").trim();
@@ -119,23 +124,51 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 		<div data-testid="host-question-dock" data-readonly="1" data-collapsed={collapsed ? "1" : "0"} className="px-4 py-2">
 			{q ? (
 				<>
-					<button
-						type="button"
-						data-testid="host-question-toggle"
-						aria-expanded={!collapsed}
-						onClick={() => setCollapsed((c) => !c)}
-						className="flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-accent/40"
-					>
-						<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
-						<span data-testid="host-question-summary" className="min-w-0 flex-1 truncate text-sm text-foreground/85">{summary}</span>
-						{collapsed && q.mode !== "text" && (
-							<span data-testid="host-mini-counts" className="shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground">
-								{q.options.slice(0, 4).map((o) => `${o.letter}${distByLetter.get(o.letter)?.count ?? 0}`).join(" ")}
-							</span>
-						)}
-						<span data-testid="host-question-counter" className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{state?.answeredCount ?? 0}/{total}</span>
-						<span className="shrink-0 text-xs font-medium text-muted-foreground">{collapsed ? "Expand ▾" : "Collapse ▴"}</span>
-					</button>
+					<div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 py-1.5">
+						<button
+							type="button"
+							data-testid="host-question-toggle"
+							aria-expanded={!collapsed}
+							onClick={() => setCollapsed((c) => !c)}
+							className="flex min-w-0 flex-1 basis-[55%] items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-accent/40"
+						>
+							<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+							<span data-testid="host-question-summary" className="min-w-0 flex-1 truncate text-sm text-foreground/85">{summary}</span>
+							{collapsed && q.mode !== "text" && (
+								<span data-testid="host-mini-counts" className="shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground">
+									{q.options.slice(0, 4).map((o) => `${o.letter}${distByLetter.get(o.letter)?.count ?? 0}`).join(" ")}
+								</span>
+							)}
+							<span data-testid="host-question-counter" className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{state?.answeredCount ?? 0}/{total}</span>
+							<span className="shrink-0 text-xs font-medium text-muted-foreground">{collapsed ? "Expand ▾" : "Collapse ▴"}</span>
+						</button>
+						<div className="ml-auto flex shrink-0 items-center gap-1.5" data-testid="host-question-controls">
+							{q.resolved ? (
+								<span data-testid="host-question-resolved" className="text-[11px] font-medium text-green-500">Resolved ✓ — continuing…</span>
+							) : (
+								<>
+									<button
+										type="button"
+										data-testid="host-reveal"
+										disabled={busy || q.revealed}
+										onClick={() => void reveal()}
+										className="min-h-7 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground disabled:opacity-50"
+									>
+										{busy ? "Working…" : q.revealed ? "Revealed" : state?.answeredCount ? "Reveal & continue" : "Force reveal"}
+									</button>
+									<button
+										type="button"
+										data-testid="host-skip"
+										disabled={busy}
+										onClick={() => void skip()}
+										className="min-h-7 rounded-md border border-border px-2 text-xs font-medium hover:bg-accent disabled:opacity-50"
+									>
+										Skip
+									</button>
+								</>
+							)}
+						</div>
+					</div>
 					{!collapsed && (
 						<>
 							<div className="mb-2 mt-1 font-medium"><MessageResponse>{q.question}</MessageResponse></div>
@@ -145,11 +178,12 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 									{q.options.map((opt) => {
 										const d = distByLetter.get(opt.letter);
 										const pct = total > 0 ? Math.round(((d?.count ?? 0) / total) * 100) : 0;
+										const isRight = q.revealed && correctSet.has(opt.letter);
 										return (
-											<div key={opt.letter} data-letter={opt.letter} data-count={d?.count ?? 0} className="flex flex-col gap-1 rounded-lg border border-border px-3 py-2 text-sm">
+											<div key={opt.letter} data-letter={opt.letter} data-count={d?.count ?? 0} className={cn("flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm", isRight ? "border-green-500" : "border-border")}>
 												<div className="flex items-start gap-3">
 													<span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold">{opt.letter}</span>
-													<span className="min-w-0 flex-1"><MessageResponse>{opt.label}</MessageResponse></span>
+													<span className="min-w-0 flex-1"><MessageResponse>{opt.label}</MessageResponse>{isRight && <span className="mt-1 block text-xs font-medium text-green-500">✓ correct</span>}</span>
 													<span className="shrink-0 font-mono text-sm tabular-nums" data-testid={`host-count-${opt.letter}`}>{d?.count ?? 0}</span>
 												</div>
 												<div className="h-1.5 overflow-hidden rounded-full bg-background">
@@ -162,41 +196,26 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 								</div>
 							)}
 							<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-								<span data-testid="host-question-answered">{state?.answeredCount ?? 0} / {total} guest{(total === 1) ? "" : "s"} answered</span>
 								<span>mean confidence {state?.meanConfidence === null || state?.meanConfidence === undefined ? "—" : `${state.meanConfidence}%`}</span>
 								<span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-wide">host view · read-only</span>
 							</div>
-							{q.resolved ? (
-								<div data-testid="host-question-resolved" className="mt-3 text-xs font-medium text-green-500">Resolved ✓ — continuing the session…</div>
-							) : (
-								<>
-									<div className="mt-3 flex flex-wrap gap-2" data-testid="host-question-controls">
-										<button
-											type="button"
-											data-testid="host-reveal"
-											disabled={busy || q.revealed}
-											onClick={() => void reveal()}
-											className="min-h-10 flex-1 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"
-										>
-											{busy ? "Working…" : q.revealed ? "Revealed" : state?.answeredCount ? "Reveal & continue" : "Force reveal"}
-										</button>
-										<button
-											type="button"
-											data-testid="host-skip"
-											disabled={busy}
-											onClick={() => void skip()}
-											className="min-h-10 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50"
-										>
-											Skip
-										</button>
-									</div>
-									<div className="mt-2 text-[11px] text-muted-foreground">
-										{state?.answeredCount
-											? "Guests answered — Reveal & continue sends the room answer to the session and shows the explanation to guests."
-											: "No guest answers yet — the question waits. Force reveal shows the explanation and advances as skipped; Skip advances without revealing."}
-									</div>
-								</>
+							{q.revealed && q.explanation && (
+								<div data-testid="host-question-explanation" className="mt-3 rounded-lg border border-border bg-background p-3 text-sm">
+									<div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Explanation · shown to guests</div>
+									<MessageResponse>{q.explanation}</MessageResponse>
+								</div>
 							)}
+							{q.revealed && state?.reaction && (
+								<div data-testid="host-question-reaction" className="mt-3 rounded-lg border border-border bg-background p-2.5 text-xs leading-relaxed">
+									<div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">AI reaction</div>
+									<MessageResponse>{state.reaction}</MessageResponse>
+								</div>
+							)}
+							<div className="mt-2 text-[11px] text-muted-foreground">
+								{state?.answeredCount
+									? "Guests answered — Reveal & continue sends the room answer to the session and shows the explanation to guests."
+									: "No guest answers yet — the question waits. Force reveal shows the explanation and advances as skipped; Skip advances without revealing."}
+							</div>
 							{error && <p className="mt-2 text-xs text-red-400" role="alert">{error}</p>}
 						</>
 					)}
