@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8">
+<title>scratch-blocks render tests</title>
+<style>
+  body { background:#111; color:#ddd; font:13px/1.4 monospace; margin:16px; }
+  .case { padding:8px; border:1px solid #333; margin:8px 0; }
+  .pass { color:#7f7; } .fail { color:#f77; }
+</style>
+<div id="out"></div><pre id="summary"></pre>
+<script type="module">
+import { activate } from '../main.js';
+let mountFn = null;
+activate({ registerCodeBlock: ({ mount }) => { mountFn = mount; return () => {}; }, cleanup() {} });
+const snap = await (await fetch('snapshot.json?v=' + Date.now())).json();
+const out = document.getElementById('out');
+const results = [];
+for (const item of [...snap.fences, ...snap.cases]) {
+  const div = document.createElement('div');
+  div.className = 'case';
+  out.appendChild(div);
+  mountFn(div, { language: 'scratch', source: item.source, meta: '', incomplete: false, signal: new AbortController().signal });
+  const rendered = !!div.querySelector('[data-testid=scratch-blocks]');
+  const ok = rendered === item.expected;
+  div.insertAdjacentHTML('afterbegin', `<div class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'} ${item.name} expected=${item.expected} rendered=${rendered}</div>`);
+  results.push({ name: item.name, expected: item.expected, rendered, ok });
+}
+const failed = results.filter((r) => !r.ok);
+document.getElementById('summary').textContent = JSON.stringify({ total: results.length, passed: results.length - failed.length, failed: failed.map((f) => f.name) }, null, 1);
+window.__results = results;
+</script>

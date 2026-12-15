@@ -1,0 +1,306 @@
+{
+ "fences": [
+  {
+   "name": "chat_mxoogs39_4e39a92c.json#0",
+   "source": "caption: Lives - hitungan mundur nyawa (learnersnippet)\nwhen green flag clicked\nset [Lives] to (3)\nrepeat (3)\n  change [Lives] by (-1)\n  if <(Lives) = (0)> then\n    say \"Game over\" for (2) seconds\n",
+   "expected": true
+  },
+  {
+   "name": "chat_mxoo2i24_936aad75.json#1",
+   "source": "caption: Math Quiz - Timer and list \u2014 skrip utama (Avery)\nwhen green flag clicked\nset [Score] to (0)\nrepeat (3)\n  add (item (1) of [Multiiplicands]) to [Multipliers]\n  change [Score] by (1)\n",
+   "expected": true
+  },
+  {
+   "name": "chat_mxoo2i24_936aad75.json#2",
+   "source": "caption: Math Quiz - Timer and list \u2014 skrip utama (Avery)\nketika bendera hijau diklik\natur [Score] ke (0)\nulangi (3)\n  masukkan (item (1) dari [Multiiplicands]) ke [Multipliers]\n  ubah [Score] oleh (1)\n",
+   "expected": true
+  },
+  {
+   "name": "chat_mxomlsjf_9ec324d3.json#3",
+   "source": "caption: Score counter\nwhen green flag clicked\nset [Score] to (0)\nforever\n  if <(Score) > (7)> then\n    say (join \"Excellent work \" (Score)) for (2) seconds\n  else\n    say \"Keep practicing\" for (2) seconds\n  change [Score] by (1)\n",
+   "expected": true
+  },
+  {
+   "name": "chat_mxomlsjf_9ec324d3.json#4",
+   "source": "caption: Skor project\nwhen green flag clicked\nset [Skor] to (5)\nchange [Skor] by (2)\nsay (join \"Skor: \" (Skor)) for (2) seconds\n",
+   "expected": true
+  },
+  {
+   "name": "chat_mxolf6dx_3515a194.json#5",
+   "source": "caption: Math Quiz \u2014 skor\nketika bendera hijau diklik\n  atur Score ke 0\n  ulangi 10\n    jika Score > 7 maka\n      katakan \"Excellent work\" selama 2 dtk\n    selain itu\n      katakan \"Keep practicing\" selama 2 dtk\n",
+   "expected": true
+  },
+  {
+   "name": "chat_mxolf6dx_3515a194.json#6",
+   "source": "caption: Broken fence\n",
+   "expected": false
+  }
+ ],
+ "cases": [
+  {
+   "name": "en-when-flag",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen flag clicked\nset [Score] to (0)",
+   "expected": true
+  },
+  {
+   "name": "en-when-bolt",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen \u2691 clicked\nset [Score] to (0)",
+   "expected": true
+  },
+  {
+   "name": "en-indented-all",
+   "source": "caption: Math Quiz - Timer and list - main\n  when green flag clicked\n  set [Score] to (0)\n  repeat (3)\n    change [Score] by (1)",
+   "expected": true
+  },
+  {
+   "name": "en-say-secs",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen green flag clicked\nsay \"Game over\" for 2 secs",
+   "expected": true
+  },
+  {
+   "name": "en-say-seconds-canonical",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen green flag clicked\nsay \"Game over\" for (2) seconds",
+   "expected": true
+  },
+  {
+   "name": "en-end-lines",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen green flag clicked\n  if <(Score) > (7)> then\n    say [hi]\n  end\nend",
+   "expected": true
+  },
+  {
+   "name": "en-item-bare",
+   "source": "caption: Math Quiz - Timer and list - main\nsay (item 1 of [Multiiplicands])",
+   "expected": true
+  },
+  {
+   "name": "en-item-bare-quoted",
+   "source": "caption: Math Quiz - Timer and list - main\nsay (item 1 of \"Multiiplicands\")",
+   "expected": true
+  },
+  {
+   "name": "en-item-bare-no-parens",
+   "source": "caption: Math Quiz - Timer and list - main\nsay item 1 of [Multiiplicands]",
+   "expected": true
+  },
+  {
+   "name": "en-quoted-var",
+   "source": "caption: Math Quiz - Timer and list - main\nset \"Score\" to 0\nchange \"Score\" by 1",
+   "expected": true
+  },
+  {
+   "name": "en-quoted-list",
+   "source": "caption: Math Quiz - Timer and list - main\nadd (item 1 of \"Multiiplicands\") to \"Multipliers\"",
+   "expected": true
+  },
+  {
+   "name": "en-canonical-instruction",
+   "source": "caption: Math Quiz - Timer and list - main\nwhen green flag clicked\nset [Score] to (0)\nrepeat (3)\n  if <(Score) > (7)> then\n    say (join \"Excellent work \" (Score)) for (2) seconds\n  else\n    say [Keep practicing] for (2) seconds\n  change [Score] by (1)\nadd (item (1) of [Multiiplicands]) to [Multipliers]",
+   "expected": true
+  },
+  {
+   "name": "en-broadcast",
+   "source": "caption: A - B\nbroadcast [go] and wait",
+   "expected": true
+  },
+  {
+   "name": "en-receive",
+   "source": "caption: A - B\nwhen I receive \"go\"\nsay [hi]",
+   "expected": true
+  },
+  {
+   "name": "en-wait-until",
+   "source": "caption: A - B\nwait until <(Score) > (7)>",
+   "expected": true
+  },
+  {
+   "name": "en-repeat-until",
+   "source": "caption: A - B\nrepeat until <(Score) = (0)>\n  change [Score] by (-1)",
+   "expected": true
+  },
+  {
+   "name": "en-define",
+   "source": "caption: A - B\ndefine my block\nsay [hi]",
+   "expected": true
+  },
+  {
+   "name": "en-delete-all",
+   "source": "caption: A - B\ndelete all of [Multipliers]",
+   "expected": true
+  },
+  {
+   "name": "en-delete-item",
+   "source": "caption: A - B\ndelete (1) of [Multipliers]",
+   "expected": true
+  },
+  {
+   "name": "en-length-of",
+   "source": "caption: A - B\nsay (length of [Multipliers])",
+   "expected": true
+  },
+  {
+   "name": "en-contains",
+   "source": "caption: A - B\nif <[Multipliers] contains (item 1 of [Multipliers])?> then\n  say [yes]",
+   "expected": true
+  },
+  {
+   "name": "en-create-clone",
+   "source": "caption: A - B\ncreate clone of [Sprite1]",
+   "expected": true
+  },
+  {
+   "name": "en-and-or-not",
+   "source": "caption: A - B\nif <<(Score) > (7)> and <not <(Score) = (0)>>> then\n  say [yes]",
+   "expected": true
+  },
+  {
+   "name": "en-pick-random",
+   "source": "caption: A - B\nset [Score] to (pick random (1) to (10))",
+   "expected": true
+  },
+  {
+   "name": "en-property-of",
+   "source": "caption: A - B\nsay ([x position] of [Sprite1])",
+   "expected": true
+  },
+  {
+   "name": "en-property-of-2",
+   "source": "caption: A - B\nsay (x position of [Sprite1])",
+   "expected": true
+  },
+  {
+   "name": "en-ask",
+   "source": "caption: A - B\nask \"What is 3 times 4?\" and wait\nsay (answer)",
+   "expected": true
+  },
+  {
+   "name": "en-say-for",
+   "source": "caption: A - B\nsay (join \"Score: \" (Score)) for (2) seconds",
+   "expected": true
+  },
+  {
+   "name": "en-glide",
+   "source": "caption: A - B\nglide (1) secs to x: (10) y: (20)",
+   "expected": true
+  },
+  {
+   "name": "en-turn",
+   "source": "caption: A - B\nturn right (90) degrees",
+   "expected": true
+  },
+  {
+   "name": "id-quoted",
+   "source": "caption: Math Quiz - Timer and list - main\nketika bendera hijau diklik\natur \"Score\" ke 0\nulangi 3\n  jika \"Score\" > 7 maka\n    katakan \"Excellent work\" selama 2 dtk\n  selain itu\n    katakan \"Keep practicing\" selama 2 dtk",
+   "expected": true
+  },
+  {
+   "name": "id-item-bare",
+   "source": "caption: Math Quiz - Timer and list - main\nmasukkan (item 1 dari [Multiiplicands]) ke [Multipliers]",
+   "expected": true
+  },
+  {
+   "name": "id-item-bare-quoted",
+   "source": "caption: Math Quiz - Timer and list - main\nmasukkan (item 1 dari \"Multiiplicands\") ke \"Multipliers\"",
+   "expected": true
+  },
+  {
+   "name": "id-end-lines",
+   "source": "caption: Math Quiz - Timer and list - main\nketika bendera hijau diklik\n  jika Score > 7 maka\n    katakan \"ok\"\n  selesai\nselesai",
+   "expected": true
+  },
+  {
+   "name": "id-say-quoted",
+   "source": "caption: A - B\nkatakan \"hai\" selama 2 detik",
+   "expected": true
+  },
+  {
+   "name": "id-broadcast",
+   "source": "caption: A - B\nsiarkan [pesan]",
+   "expected": true
+  },
+  {
+   "name": "id-receive",
+   "source": "caption: A - B\nketika aku menerima [pesan]\nkatakan [hai]",
+   "expected": true
+  },
+  {
+   "name": "id-wait-until",
+   "source": "caption: A - B\ntunggu sampai Score > 7",
+   "expected": true
+  },
+  {
+   "name": "id-repeat-until",
+   "source": "caption: A - B\nulangi sampai panjang dari [Multipliers] = 0\n  hapus semua\n",
+   "expected": true
+  },
+  {
+   "name": "id-define",
+   "source": "caption: A - B\ndefine blok saya\nkatakan [hai]",
+   "expected": true
+  },
+  {
+   "name": "id-delete-all",
+   "source": "caption: A - B\nhapus semua [Multipliers]",
+   "expected": true
+  },
+  {
+   "name": "id-delete-item",
+   "source": "caption: A - B\nhapus 1 dari [Multipliers]",
+   "expected": true
+  },
+  {
+   "name": "id-length-of",
+   "source": "caption: A - B\nkatakan (panjang dari [Multipliers])",
+   "expected": true
+  },
+  {
+   "name": "id-contains",
+   "source": "caption: A - B\njika <[Multipliers] berisi (item 1 dari [Multipliers])?> maka\n  katakan [ya]",
+   "expected": true
+  },
+  {
+   "name": "id-create-clone",
+   "source": "caption: A - B\nbuat clone dari [Sprite1]",
+   "expected": true
+  },
+  {
+   "name": "id-and-or-not",
+   "source": "caption: A - B\njika <tidak <Score = 0> dan Score > 7> maka\n  katakan [ya]",
+   "expected": true
+  },
+  {
+   "name": "id-pick-random",
+   "source": "caption: A - B\natur Score ke (pilih acak 1 sampai 10)",
+   "expected": true
+  },
+  {
+   "name": "id-property-of",
+   "source": "caption: A - B\nkatakan (posisi x dari [Sprite1])",
+   "expected": true
+  },
+  {
+   "name": "id-ask",
+   "source": "caption: A - B\ntanya \"Berapa 3 kali 4?\" dan tunggu\nkatakan jawaban",
+   "expected": true
+  },
+  {
+   "name": "id-wait",
+   "source": "caption: A - B\ntunggu 1 detik",
+   "expected": true
+  },
+  {
+   "name": "id-move",
+   "source": "caption: A - B\ngerak 10 langkah",
+   "expected": true
+  },
+  {
+   "name": "id-turn",
+   "source": "caption: A - B\nputar ke kanan 90 derajat",
+   "expected": true
+  },
+  {
+   "name": "id-goto",
+   "source": "caption: A - B\npergi ke x: 0 y: 0",
+   "expected": true
+  }
+ ]
+}

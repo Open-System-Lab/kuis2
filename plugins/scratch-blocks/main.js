@@ -52,6 +52,14 @@ function readFence(source) {
   return { caption, script: script.join("\n").trim() };
 }
 
+/** Remove shared leading indentation so an indented hat/top-level line still parses. */
+function dedent(script) {
+  const lines = script.replace(/\t/g, "  ").split("\n");
+  const indents = lines.filter((line) => line.trim()).map((line) => /^ */.exec(line)[0].length);
+  const min = indents.length ? Math.min(...indents) : 0;
+  return min > 0 ? lines.map((line) => line.slice(Math.min(min, line.length - line.trimStart().length))).join("\n") : lines.join("\n");
+}
+
 /* ---------------------------- dialect normaliser --------------------------- */
 
 /** Split at top-level whitespace (respecting "strings", [..], (..), <..>). */
@@ -168,6 +176,27 @@ function fmtInputEn(raw) {
     if (parts.length >= 2) return `(${parts[0]} ${parts.slice(1).map(fmtInputEn).join(" ")})`;
     return `(${inner})`;
   }
+  // Bare reporters without outer parentheses: item 1 of [List], length of [X], join "a" (b).
+  {
+    const pair = splitOnce(text, " of ");
+    if (pair) {
+      if (/^item\s+/i.test(pair[0])) return `(item ${fmtInputEn(pair[0].replace(/^item\s+/i, ""))} of ${listName(pair[1])})`;
+      if (/^letter\s+/i.test(pair[0])) return `(letter ${fmtInputEn(pair[0].replace(/^letter\s+/i, ""))} of ${fmtInputEn(pair[1])})`;
+    }
+  }
+  if (/^length of\s+/i.test(text)) return `(length of ${fmtInputEn(text.replace(/^length of\s+/i, ""))})`;
+  for (const prefix of REPORTERS_EN) {
+    if (text.toLowerCase().startsWith(prefix)) {
+      const rest = text.slice(prefix.length).trim();
+      if (prefix === "pick random ") {
+        const pair = splitOnce(rest, " to ") || splitOnce(rest, " sampai ");
+        const args = pair ? [fmtInputEn(pair[0]), fmtInputEn(pair[1])] : splitTop(rest).map(fmtInputEn);
+        return `(pick random ${args[0]} to ${args[1]})`;
+      }
+      const args = splitTop(rest).map(fmtInputEn);
+      return `(${prefix.trim()} ${args.join(" ")})`;
+    }
+  }
   // Property of sprite written as (x position) of (Sprite1).
   {
     const ofPair = splitOnce(text, " of ");
@@ -201,17 +230,17 @@ function fmtCondEn(raw) {
 
 function normaliseEnglish(script) {
   const out = [];
-  for (const original of script.split("\n")) {
+  for (const original of dedent(script).split("\n")) {
     const match = /^(\s*)(.*)$/.exec(original);
     const indent = match[1];
     let line = match[2].trim();
     if (!line || line.startsWith("//") || line.startsWith("#")) { out.push(original); continue; }
+    if (/^end$/i.test(line)) continue;
     let m;
-    if (/^(when\s+(green\s+)?flag\s+clicked|when\s+@greenFlag\s+clicked)$/i.test(line)) line = "when green flag clicked";
+    if (/^when\s+(?:@greenFlag|(?:green\s+)?(?:flag|⚑))\s+clicked$/i.test(line)) line = "when green flag clicked";
     else if ((m = /^when\s+(?:I|i)\s+receive\s+(.+)$/.exec(line))) line = `when I receive ${literalName(m[1])}`;
     else if (/^forever$/i.test(line)) line = "forever";
-    else if (/^(else|selain itu)$/i.test(line)) line = "else";
-    else if (/^end$/i.test(line)) line = "end";
+    else if (/^else$/i.test(line)) line = "else";
     else if ((m = /^repeat until\s+(.+)$/i.exec(line))) {
       line = `repeat until ${fmtCondEn(m[1])}`;
     } else if ((m = /^repeat\s+(.+?)(?:\s+times)?$/i.exec(line))) {
@@ -331,6 +360,26 @@ function fmtInputId(raw) {
     return `(${inner})`;
   }
   {
+    const pair = splitOnce(text, " dari ");
+    if (pair && /^item\s+/i.test(pair[0])) {
+      return `(item ${fmtInputId(pair[0].replace(/^item\s+/i, ""))} dari ${listName(pair[1])})`;
+    }
+  }
+  for (const [prefix] of REPORTERS_ID) {
+    if (text.startsWith(prefix)) {
+      const rest = text.slice(prefix.length).trim();
+      if (prefix === "pilih acak ") {
+        let restTrim = rest;
+        if (restTrim.startsWith("dari ")) restTrim = restTrim.slice(5).trim();
+        const pair = splitOnce(restTrim, " sampai ") || splitOnce(restTrim, " hingga ") || splitOnce(restTrim, " to ");
+        const args = pair ? [fmtInputId(pair[0]), fmtInputId(pair[1])] : splitTop(restTrim).map(fmtInputId);
+        return `(pilih acak dari ${args[0]} hingga ${args[1]})`;
+      }
+      const args = splitTop(rest).map(fmtInputId);
+      return `(${prefix.trim()} ${args.join(" ")})`;
+    }
+  }
+  {
     const ofPair = splitOnce(text, " dari ");
     if (ofPair) return `(${menuName(ofPair[0])} dari ${menuName(ofPair[1])})`;
   }
@@ -361,15 +410,15 @@ function fmtCondId(raw) {
 
 function normaliseIndonesian(script) {
   const out = [];
-  for (const original of script.split("\n")) {
+  for (const original of dedent(script).split("\n")) {
     const match = /^(\s*)(.*)$/.exec(original);
     const indent = match[1];
     let line = match[2].trim();
     if (!line || line.startsWith("//") || line.startsWith("#")) { out.push(original); continue; }
+    if (/^(selesai|end)$/i.test(line)) continue;
     let m;
     if (/^(selain itu|else)$/i.test(line)) line = "selain itu";
     else if (/^(selalu|forever)$/i.test(line)) line = "selalu";
-    else if (/^(selesai|end)$/i.test(line)) line = "selesai";
     else if (/^ketika bendera hijau diklik$/i.test(line)) line = "ketika bendera hijau diklik";
     else if ((m = /^ketika\s+(?:aku\s+)?menerima\s+(.+)$/i.exec(line))) {
       line = `ketika aku menerima ${literalName(m[1])}`;
@@ -422,18 +471,18 @@ function normaliseIndonesian(script) {
 }
 
 function looksIndonesian(script) {
-  return /(?:^|\n)\s*(?:ketika|selain itu|ulangi|jika|katakan|pikirkan|berpikir|atur|ubah|gerak|putar|tunggu|selalu|pergi ke|tampilkan|sembunyikan|ganti kostum|kostum berikutnya|tanya)\b/i.test(script);
+  return /(?:^|\n)\s*(?:ketika|selain itu|ulangi|jika|katakan|pikirkan|berpikir|atur|ubah|gerak|putar|tunggu|selalu|pergi ke|tampilkan|sembunyikan|ganti kostum|kostum berikutnya|tanya|masukkan|tambahkan|hapus|buat clone|siarkan|mainkan suara|hentikan)\b/i.test(script);
 }
 
 function hasObsolete(node, seen = new Set()) {
   if (!node || typeof node !== "object" || seen.has(node)) return false;
   seen.add(node);
+  if (Array.isArray(node)) return node.some((item) => hasObsolete(item, seen));
   if (node.info && node.info.category === "obsolete") return true;
-  for (const child of node.children || []) {
-    if (hasObsolete(child, seen)) return true;
-    if (child && child.isScript) for (const block of child.blocks || []) if (hasObsolete(block, seen)) return true;
+  for (const key of Object.keys(node)) {
+    if (key === "parent" || key === "info" || key === "language") continue;
+    if (hasObsolete(node[key], seen)) return true;
   }
-  if (node.isScript) for (const block of node.blocks || []) if (hasObsolete(block, seen)) return true;
   return false;
 }
 
