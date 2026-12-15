@@ -46,6 +46,46 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 	const [state, setState] = useState<GuestState | null>(null);
 	const [wsStatus, setWsStatus] = useState<"connecting" | "live" | "offline">("connecting");
 	const wsRef = useRef<WebSocket | null>(null);
+	// Guest auto-scroll: pin to the newest content while the guest is at/near the
+	// bottom; if they deliberately scrolled up, keep their position and offer a
+	// jump affordance instead of yanking them down.
+	const mainRef = useRef<HTMLElement | null>(null);
+	const atBottomRef = useRef(true);
+	const prevSigRef = useRef<string | null>(null);
+	const [showJump, setShowJump] = useState(false);
+	const transcript = state?.transcript;
+	const transcriptSig = useMemo(() => {
+		if (!transcript) return null;
+		return transcript.map((e) => e.t === "q"
+			? `q${e.question.id}:${e.question.revealed ? 1 : 0}:${e.myAnswer ? 1 : 0}`
+			: e.t === "thinking"
+				? `t${e.withheld ? "w" : "o"}:${(e.text ?? "").length}`
+				: `m${e.role}:${e.text.length}`).join("|");
+	}, [transcript]);
+
+	const scrollToBottom = useCallback((smooth = false) => {
+		const el = mainRef.current;
+		if (!el) return;
+		el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+		atBottomRef.current = true;
+		setShowJump(false);
+	}, []);
+
+	useEffect(() => {
+		if (transcriptSig === null) return;
+		const first = prevSigRef.current === null;
+		if (!first && transcriptSig === prevSigRef.current) return;
+		prevSigRef.current = transcriptSig;
+		if (first || atBottomRef.current) {
+			const raf = requestAnimationFrame(() => {
+				scrollToBottom(false);
+				// Layout may still settle (fonts/KaTeX/SVG) — confirm once more.
+				requestAnimationFrame(() => { if (first || atBottomRef.current) scrollToBottom(false); });
+			});
+			return () => cancelAnimationFrame(raf);
+		}
+		setShowJump(true);
+	}, [transcriptSig, scrollToBottom]);
 
 	useEffect(() => {
 		try {
@@ -161,7 +201,18 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 				<span className="shrink-0 text-xs text-muted-foreground" data-testid="guest-count">{state?.guests ?? 1} here</span>
 				<span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs uppercase tracking-wide text-muted-foreground" data-testid="guest-name-chip">{identity.name}</span>
 			</header>
-			<main className="min-h-0 flex-1 overflow-y-auto">
+			<div className="relative min-h-0 flex-1">
+				<main
+					ref={mainRef}
+					data-testid="guest-scroll"
+					onScroll={(e) => {
+						const el = e.currentTarget;
+						const near = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+						atBottomRef.current = near;
+						if (near) setShowJump(false);
+					}}
+					className="h-full overflow-y-auto"
+				>
 				<div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
 					{!state && <p className="text-sm text-muted-foreground">Loading session…</p>}
 					{state?.transcript.map((entry, i) => {
@@ -198,7 +249,18 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 						<p className="text-sm text-muted-foreground">Waiting for the host to pose a question…</p>
 					)}
 				</div>
-			</main>
+				</main>
+				{showJump && (
+					<button
+						type="button"
+						data-testid="guest-new-content"
+						onClick={() => scrollToBottom(true)}
+						className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border border-border bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground shadow-lg"
+					>
+						New question ↓
+					</button>
+				)}
+			</div>
 		</div>
 	);
 }
