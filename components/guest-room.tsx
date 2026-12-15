@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { cn } from "@/lib/utils";
 
 interface RoomOption { letter: string; label: string; value: string }
@@ -23,6 +24,7 @@ interface GuestQuestion {
 interface GuestAnswer { letters: string[]; text: string | null; confidence: number | null; thinking: string | null }
 type TranscriptEntry =
 	| { t: "msg"; role: "user" | "assistant"; text: string }
+	| { t: "thinking"; text?: string; withheld?: boolean }
 	| { t: "q"; question: GuestQuestion; myAnswer: GuestAnswer | null };
 interface GuestState {
 	code: string;
@@ -163,6 +165,9 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 				<div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
 					{!state && <p className="text-sm text-muted-foreground">Loading session…</p>}
 					{state?.transcript.map((entry, i) => {
+						if (entry.t === "thinking") {
+							return <GuestThinking key={`th-${i}`} text={entry.text ?? ""} withheld={entry.withheld === true} />;
+						}
 						if (entry.t === "msg") {
 							if (entry.role === "user") {
 								return (
@@ -194,6 +199,24 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 					)}
 				</div>
 			</main>
+		</div>
+	);
+}
+
+function GuestThinking({ text, withheld }: { text: string; withheld: boolean }) {
+	// Same ll disclosure component/label as the host thread; never open by
+	// default on the guest mirror. State is local to this entry. An unrevealed
+	// question's own thinking is withheld until the reveal gate opens.
+	const [open, setOpen] = useState(false);
+	const body = withheld
+		? "The agent’s thinking is withheld until the host reveals this question — it may contain the answer."
+		: text;
+	return (
+		<div data-testid="guest-thinking" data-open={open ? "1" : "0"} data-withheld={withheld ? "1" : "0"}>
+			<Reasoning open={open} onOpenChange={setOpen} isStreaming={false} className="mb-2">
+				<ReasoningTrigger />
+				<ReasoningContent>{body}</ReasoningContent>
+			</Reasoning>
 		</div>
 	);
 }

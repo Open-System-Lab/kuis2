@@ -634,10 +634,12 @@ function parseArgs(args: unknown): unknown {
 }
 
 export interface TranscriptEntry {
-	t: "msg" | "q";
+	t: "msg" | "q" | "thinking";
 	role?: "user" | "assistant";
 	text?: string;
 	questionId?: number;
+	/** Unrevealed question's own thinking: row exists collapsed, body withheld. */
+	withheld?: boolean;
 }
 
 export function buildGuestTranscript(code: string, room: Room, guestId?: string): TranscriptEntry[] {
@@ -649,10 +651,24 @@ export function buildGuestTranscript(code: string, room: Room, guestId?: string)
 
 	// If the latest question has not been revealed, stop the transcript at the
 	// assistant message carrying that call — later turns may spell out the
-	// answer/reasoning before the host reveals it.
+	// answer/reasoning before the host reveals it. The thinking of that same
+	// message is withheld by the same reveal gate (it often reasons out the
+	// answer); thinking from earlier turns stays visible live.
 	const stopAtCall = latest && latest.revealed_at === null ? latest.tool_call_id : null;
+	// While the latest question is unrevealed, every thinking block produced
+	// after the last user message / last resolved question result belongs to
+	// this question's generation and is withheld (it can reason out the answer).
+	// Earlier turns' thinking stays visible; after reveal everything is shown.
+	let gateIndex = -1;
+	if (stopAtCall !== null) {
+		for (let i = 0; i < record.messages.length; i++) {
+			const m = record.messages[i]!;
+			if (m.role === "user") gateIndex = i;
+			else if (m.role === "toolResult" && (QUESTION_TOOLS as readonly string[]).includes((m as { toolName?: string }).toolName ?? "")) gateIndex = i;
+		}
+	}
 	const out: TranscriptEntry[] = [];
-	for (const m of record.messages) {
+	for (const [mi, m] of record.messages.entries()) {
 		if (m.role === "user") {
 			const text = textOfContent((m as { content?: unknown }).content);
 			if (text) out.push({ t: "msg", role: "user", text });
@@ -660,11 +676,16 @@ export function buildGuestTranscript(code: string, room: Room, guestId?: string)
 		}
 		if (m.role === "assistant") {
 			let sawStop = false;
-			for (const block of m.content as unknown[]) {
+			const blocks = m.content as unknown[];
+			const withholdThinking = stopAtCall !== null && mi > gateIndex;
+			for (const block of blocks) {
 				if (!block || typeof block !== "object") continue;
-				const b = block as { type?: string; text?: string; id?: string; name?: string; arguments?: unknown };
+				const b = block as { type?: string; text?: string; thinking?: string; id?: string; name?: string; arguments?: unknown };
 				if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
-					out.push({ t: "msg", role: "assistant", text: b.text });
+					out.push({ t: "msg", role: "assistant", text: cleanText(b.text) as string });
+				} else if (b.type === "thinking" && typeof b.thinking === "string" && b.thinking.trim()) {
+					if (withholdThinking) out.push({ t: "thinking", withheld: true });
+					else out.push({ t: "thinking", text: cleanText(b.thinking) as string });
 				} else if (b.type === "toolCall" && typeof b.name === "string" && typeof b.id === "string" && (QUESTION_TOOLS as readonly string[]).includes(b.name)) {
 					const q = byCall.get(b.id);
 					if (q) {
@@ -698,7 +719,7 @@ export function guestState(code: string, guestId?: string): Record<string, unkno
 		)
 		: new Map();
 	const transcript = buildGuestTranscript(room.code, room, guestId).map((e) => {
-		if (e.t === "msg") return e;
+		if (e.t === "msg" || e.t === "thinking") return e;
 		const q = e.questionId !== undefined ? questions.get(e.questionId) : undefined;
 		if (!q) return null;
 		return { t: "q", question: safeQuestion(q), myAnswer: mine.get(q.id) ?? null };

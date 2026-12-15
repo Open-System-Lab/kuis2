@@ -41,6 +41,7 @@ const record = {
 			id: "m2",
 			role: "assistant",
 			content: [
+				{ type: "thinking", thinking: "SECRET_THINK_PARIS" },
 				{ type: "text", text: "Quick probe:" },
 				probeCall("call_q1", "What is the capital of France?", explanation, [
 					{ label: "Lyon", value: "lyon" },
@@ -49,6 +50,7 @@ const record = {
 				], "paris"),
 			],
 		},
+		{ ...assistantBase, id: "m4", role: "assistant", content: [{ type: "text", text: "ANSWER_SIDE_TEXT" }], timestamp: 6 },
 	],
 };
 
@@ -73,6 +75,9 @@ test("question fan-out keeps explanation hidden from guests until reveal", () =>
 	const beforeStr = JSON.stringify(before);
 	assert.ok(beforeStr.includes("What is the capital of France?"));
 	assert.ok(!beforeStr.includes(explanation), "guest payload must not contain explanation before reveal");
+	assert.ok(!beforeStr.includes("SECRET_THINK_PARIS"), "unrevealed question thinking must be withheld from guests");
+	const thEntry = before.transcript.find((e: any) => e.t === "thinking");
+	assert.ok(thEntry && thEntry.withheld === true && !thEntry.text);
 	const qEntry = before.transcript.find((e: any) => e.t === "q");
 	assert.ok(qEntry?.question);
 	assert.equal(qEntry.question.revealed, false);
@@ -88,6 +93,12 @@ test("question fan-out keeps explanation hidden from guests until reveal", () =>
 	const afterReveal = JSON.stringify(rooms.guestState(code));
 	assert.ok(afterReveal.includes(explanation), "explanation shown after host reveal");
 	assert.ok(afterReveal.includes("\"revealed\":true"));
+	assert.ok(afterReveal.includes("SECRET_THINK_PARIS"), "question thinking is revealed with the explanation");
+	const afterState: any = rooms.guestState(code);
+	const revealedThink = afterState.transcript.find((e: any) => e.t === "thinking" && e.text);
+	assert.ok(revealedThink && revealedThink.text === "SECRET_THINK_PARIS");
+	assert.ok(afterReveal.includes("ANSWER_SIDE_TEXT"), "post-reveal agent answer-side text reaches guests");
+	assert.ok(!beforeStr.includes("ANSWER_SIDE_TEXT"), "answer-side text withheld before reveal");
 });
 
 test("guest answers land in room DB and never write the ll chat record (no 409 source)", () => {
