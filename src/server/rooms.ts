@@ -264,8 +264,14 @@ export function latestQuestion(code: string): QuestionRow | null {
 }
 
 function cleanText(s: unknown): unknown {
-	// Some models emit literal "\n" escapes inside JSON strings; render them as newlines.
-	return typeof s === "string" ? s.replace(/\\n/g, "\n") : s;
+	if (typeof s !== "string") return s;
+	// Models sometimes double-escape LaTeX commands ("\\mathrm", "\\rightarrow");
+	// collapse to one backslash so KaTeX (the ll chat math path) renders them.
+	// Then render literal "\n" escapes as newlines without touching commands
+	// like \neq or \nabla (backslash-n followed by a lowercase command letter).
+	let out = s.replace(/\\{2,}(?=[A-Za-z(\[{])/g, "\\");
+	out = out.replace(/\\n(?![a-z])/g, "\n");
+	return out;
 }
 
 export function safeQuestion(q: QuestionRow): Record<string, unknown> {
