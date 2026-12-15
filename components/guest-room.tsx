@@ -50,6 +50,7 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 	// bottom; if they deliberately scrolled up, keep their position and offer a
 	// jump affordance instead of yanking them down.
 	const mainRef = useRef<HTMLElement | null>(null);
+	const contentRef = useRef<HTMLDivElement | null>(null);
 	const atBottomRef = useRef(true);
 	const prevSigRef = useRef<string | null>(null);
 	const [showJump, setShowJump] = useState(false);
@@ -69,6 +70,19 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 		el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
 		atBottomRef.current = true;
 		setShowJump(false);
+	}, []);
+
+	// Late layout (KaTeX, scratchblocks SVG) can grow the content after our
+	// first scroll; keep pinned while the guest is at the bottom.
+	useEffect(() => {
+		const el = mainRef.current;
+		const content = contentRef.current;
+		if (!el || !content || typeof ResizeObserver === "undefined") return;
+		const ro = new ResizeObserver(() => {
+			if (atBottomRef.current) el.scrollTop = el.scrollHeight;
+		});
+		ro.observe(content);
+		return () => ro.disconnect();
 	}, []);
 
 	useEffect(() => {
@@ -213,7 +227,7 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 					}}
 					className="h-full overflow-y-auto"
 				>
-				<div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
+				<div ref={contentRef} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
 					{!state && <p className="text-sm text-muted-foreground">Loading session…</p>}
 					{state?.transcript.map((entry, i) => {
 						if (entry.t === "thinking") {
