@@ -3,9 +3,11 @@
  * Vendored scratchblocks v3.7.2 (MIT, Tim Radvan) — see THIRD-PARTY.md.
  * No network: renderer, icons and Indonesian translation are bundled files.
  *
- * The fence uses the block-map dialect (one instruction per line,
- * indentation = nesting, `selain itu`/`else`, bare operands) and is
- * normalised to scratchblocks' canonical Indonesian syntax before parsing.
+ * English is the default Scratch 3 block language; the Indonesian locale stays
+ * loaded as a secondary language. The fence uses the block-map dialect (one
+ * instruction per line, indentation = nesting, `else`/`selain itu`, bare
+ * operands) and is normalised to scratchblocks' canonical syntax before parsing.
+ * Text inside `[brackets]` is a literal name and is never rewritten.
  */
 import scratchblocks from "./assets/scratchblocks.js";
 import idLocale from "./assets/scratchblocks-id.js";
@@ -14,7 +16,7 @@ const STYLE = "scratch3";
 const SCALE = 0.675;
 const COPY_RESET_MS = 1400;
 
-// Teach the Indonesian locale the dialect's Scratch 3 names/abbreviations.
+// Indonesian locale (secondary): teach it the dialect's Scratch 3 names.
 const locale = JSON.parse(JSON.stringify(idLocale));
 locale.commands.CONTROL_IF = "jika %1 maka";
 locale.commands.CONTROL_ELSE = "selain itu";
@@ -81,65 +83,194 @@ function unwrapString(text) {
     : null;
 }
 
-const REPORTERS = [
+/** A literal name: `[...]` contents stay byte-for-byte unchanged. */
+function literalName(raw) {
+  const text = raw.trim();
+  if (text.startsWith("[") && text.endsWith("]")) return text;
+  const str = unwrapString(text);
+  if (str !== null) return `[${str}]`;
+  return `[${text}]`;
+}
+
+/* ------------------------------- English ---------------------------------- */
+
+const REPORTERS_EN = ["join ", "pick random ", "length of ", "rounded ", "not ", "letter "];
+
+function fmtInputEn(raw) {
+  const text = raw.trim();
+  if (!text) return "()";
+  const str = unwrapString(text);
+  if (str !== null) return `[${str}]`;
+  if (text.startsWith("[") && text.endsWith("]")) return text;
+  if (text.startsWith("<") && text.endsWith(">")) return fmtCondEn(text);
+  if (/^-?\d+(?:\.\d+)?$/.test(text)) return `(${text})`;
+  if (text.startsWith("(") && text.endsWith(")")) {
+    const inner = text.slice(1, -1).trim();
+    for (const prefix of REPORTERS_EN) {
+      if (inner.startsWith(prefix)) {
+        const rest = inner.slice(prefix.length).trim();
+        if (prefix === "pick random ") {
+          const pair = splitOnce(rest, " to ") || splitOnce(rest, " sampai ");
+          const args = pair ? [fmtInputEn(pair[0]), fmtInputEn(pair[1])] : splitTop(rest).map(fmtInputEn);
+          return `(pick random ${args[0]} to ${args[1]})`;
+        }
+        const args = splitTop(rest).map(fmtInputEn);
+        return `(${prefix.trim()} ${args.join(" ")})`;
+      }
+    }
+    for (const op of [" + ", " - ", " * ", " / ", " mod ", " > ", " < ", " = "]) {
+      const pair = splitOnce(inner, op);
+      if (pair) return `(${fmtInputEn(pair[0])} ${op.trim()} ${fmtInputEn(pair[1])})`;
+    }
+    const parts = splitTop(inner);
+    if (parts.length >= 2) return `(${parts[0]} ${parts.slice(1).map(fmtInputEn).join(" ")})`;
+    return `(${inner})`;
+  }
+  // Bare variable / expression name.
+  return `(${text})`;
+}
+
+function fmtCondEn(raw) {
+  let text = raw.trim();
+  if (text.startsWith("<") && text.endsWith(">")) text = text.slice(1, -1).trim();
+  for (const logical of [" and ", " or "]) {
+    const pair = splitOnce(text, logical);
+    if (pair) return `<${fmtCondEn(pair[0])}${logical}${fmtCondEn(pair[1])}>`;
+  }
+  for (const op of [" >= ", " <= ", " > ", " < ", " = ", ">=", "<=", ">", "<", "="]) {
+    const pair = splitOnce(text, op);
+    if (pair) return `<${fmtInputEn(pair[0])} ${op.trim()} ${fmtInputEn(pair[1])}>`;
+  }
+  return `<${fmtInputEn(text)}>`;
+}
+
+function normaliseEnglish(script) {
+  const out = [];
+  for (const original of script.split("\n")) {
+    const match = /^(\s*)(.*)$/.exec(original);
+    const indent = match[1];
+    let line = match[2].trim();
+    if (!line || line.startsWith("//") || line.startsWith("#")) { out.push(original); continue; }
+    let m;
+    if (/^(when\s+(green\s+)?flag\s+clicked|when\s+@greenFlag\s+clicked)$/i.test(line)) line = "when green flag clicked";
+    else if (/^forever$/i.test(line)) line = "forever";
+    else if (/^(else|selain itu)$/i.test(line)) line = "else";
+    else if (/^end$/i.test(line)) line = "end";
+    else if ((m = /^repeat\s+(.+?)(?:\s+times)?$/i.exec(line))) {
+      line = `repeat ${fmtInputEn(m[1])}`;
+    } else if ((m = /^if\s+(.+?)(?:\s+then)?$/i.exec(line))) {
+      line = `if ${fmtCondEn(m[1])} then`;
+    } else if ((m = /^wait\s+(.+?)\s*(?:seconds|secs|dtk|detik)$/i.exec(line))) {
+      line = `wait ${fmtInputEn(m[1])} seconds`;
+    } else if ((m = /^(say|think)\s+(.+?)\s+for\s+(.+?)\s*(?:seconds|secs|dtk|detik)$/i.exec(line))) {
+      line = `${m[1].toLowerCase()} ${fmtInputEn(m[2])} for ${fmtInputEn(m[3])} seconds`;
+    } else if ((m = /^(say|think)\s+(.+)$/i.exec(line))) {
+      line = `${m[1].toLowerCase()} ${fmtInputEn(m[2])}`;
+    } else if ((m = /^(show|hide)\s+variable\s+(.+)$/i.exec(line))) {
+      line = `${m[1].toLowerCase()} variable ${literalName(m[2])}`;
+    } else if (/^(show|hide)$/i.test(line)) line = line.toLowerCase();
+    else if ((m = /^switch costume to\s+(.+)$/i.exec(line))) {
+      line = `switch costume to ${literalName(m[1])}`;
+    } else if (/^next costume$/i.test(line)) line = "next costume";
+    else if ((m = /^set size to\s+(.+?)\s*%?$/i.exec(line))) {
+      line = `set size to ${fmtInputEn(m[1])} %`;
+    } else if ((m = /^change size by\s+(.+)$/i.exec(line))) {
+      line = `change size by ${fmtInputEn(m[1])}`;
+    } else if ((m = /^move\s+(.+?)\s+steps$/i.exec(line))) {
+      line = `move ${fmtInputEn(m[1])} steps`;
+    } else if ((m = /^turn\s+(right|left)\s+(.+?)\s+degrees$/i.exec(line))) {
+      line = `turn ${m[1].toLowerCase() === "right" ? "@turnRight" : "@turnLeft"} ${fmtInputEn(m[2])} degrees`;
+    } else if ((m = /^turn\s+(@turnRight|@turnLeft)\s+(.+?)\s+degrees$/i.exec(line))) {
+      line = `turn ${m[1]} ${fmtInputEn(m[2])} degrees`;
+    } else if ((m = /^point in direction\s+(.+)$/i.exec(line))) {
+      line = `point in direction ${fmtInputEn(m[1])}`;
+    } else if ((m = /^go to x:\s*(.+?)\s+y:\s*(.+)$/i.exec(line))) {
+      line = `go to x: ${fmtInputEn(m[1])} y: ${fmtInputEn(m[2])}`;
+    } else if ((m = /^glide\s+(.+?)\s+(?:secs|seconds)\s+to x:\s*(.+?)\s+y:\s*(.+)$/i.exec(line))) {
+      line = `glide ${fmtInputEn(m[1])} secs to x: ${fmtInputEn(m[2])} y: ${fmtInputEn(m[3])}`;
+    } else if ((m = /^(set|change)\s+([xy])\s+(to|by)\s+(.+)$/i.exec(line))) {
+      line = `${m[1].toLowerCase()} ${m[2].toLowerCase()} ${m[3].toLowerCase()} ${fmtInputEn(m[4])}`;
+    } else if ((m = /^set\s+(.+?)\s+to\s+(.+)$/i.exec(line))) {
+      line = `set ${literalName(m[1])} to ${fmtInputEn(m[2])}`;
+    } else if ((m = /^change\s+(.+?)\s+by\s+(.+)$/i.exec(line))) {
+      line = `change ${literalName(m[1])} by ${fmtInputEn(m[2])}`;
+    } else if ((m = /^ask\s+(.+?)\s+and wait$/i.exec(line))) {
+      line = `ask ${fmtInputEn(m[1])} and wait`;
+    } else if ((m = /^(?:start|play)\s+sound\s+(.+?)(?:\s+until done)?$/i.exec(line))) {
+      line = `start sound ${literalName(m[1])}`;
+    } else if (/^stop all sounds$/i.test(line)) line = "stop all sounds";
+    else if ((m = /^add\s+(.+?)\s+to\s+(.+)$/i.exec(line))) {
+      line = `add ${fmtInputEn(m[1])} to ${literalName(m[2])}`;
+    } else if ((m = /^delete all of\s+(.+)$/i.exec(line))) {
+      line = `delete all of ${literalName(m[1])}`;
+    } else if ((m = /^delete\s+(.+?)\s+of\s+(.+)$/i.exec(line))) {
+      line = `delete ${fmtInputEn(m[1])} of ${literalName(m[2])}`;
+    } else if ((m = /^broadcast\s+(and wait\s+)?(.+)$/i.exec(line))) {
+      line = `broadcast ${literalName(m[2])}${m[1] ? " and wait" : ""}`;
+    }
+    out.push(indent + line);
+  }
+  return out.join("\n");
+}
+
+/* ------------------------------ Indonesian -------------------------------- */
+
+const REPORTERS_ID = [
   ["gabungkan ", 2],
   ["pilih acak ", 2],
   ["panjang dari ", 1],
   ["bulatkan ", 1],
 ];
 
-function fmtInput(raw) {
+function fmtInputId(raw) {
   const text = raw.trim();
   if (!text) return "()";
   const str = unwrapString(text);
   if (str !== null) return `[${str}]`;
   if (text.startsWith("[") && text.endsWith("]")) return text;
-  if (text.startsWith("<") && text.endsWith(">")) return fmtCond(text);
+  if (text.startsWith("<") && text.endsWith(">")) return fmtCondId(text);
   if (/^-?\d+(?:\.\d+)?$/.test(text)) return `(${text})`;
 
   if (text.startsWith("(") && text.endsWith(")")) {
     const inner = text.slice(1, -1).trim();
-    for (const [prefix] of REPORTERS) {
+    for (const [prefix] of REPORTERS_ID) {
       if (inner.startsWith(prefix)) {
         const rest = inner.slice(prefix.length).trim();
         if (prefix === "pilih acak ") {
           const pair = splitOnce(rest, " sampai ") || splitOnce(rest, " to ");
-          const args = pair ? [fmtInput(pair[0]), fmtInput(pair[1])] : splitTop(rest).map(fmtInput);
+          const args = pair ? [fmtInputId(pair[0]), fmtInputId(pair[1])] : splitTop(rest).map(fmtInputId);
           return `(pilih acak ${args[0]} sampai ${args[1]})`;
         }
-        const args = splitTop(rest).map(fmtInput);
+        const args = splitTop(rest).map(fmtInputId);
         return `(${prefix.trim()} ${args.join(" ")})`;
       }
     }
-    // Infix arithmetic: (Score + 1), (10 - 2), ...
     for (const op of [" + ", " - ", " * ", " / ", " mod "]) {
       const pair = splitOnce(inner, op);
-      if (pair) return `(${fmtInput(pair[0])} ${op.trim()} ${fmtInput(pair[1])})`;
+      if (pair) return `(${fmtInputId(pair[0])} ${op.trim()} ${fmtInputId(pair[1])})`;
     }
-    // Already-canonical nested reporter: (gabungkan [x] (Score))
     const parts = splitTop(inner);
-    if (parts.length >= 2) return `(${parts[0]} ${parts.slice(1).map(fmtInput).join(" ")})`;
-    return `(${fmtInput(inner)})`;
+    if (parts.length >= 2) return `(${parts[0]} ${parts.slice(1).map(fmtInputId).join(" ")})`;
+    return `(${inner})`;
   }
-  // Bare variable / expression name.
   return `(${text})`;
 }
 
-function fmtCond(raw) {
+function fmtCondId(raw) {
   let text = raw.trim();
   if (text.startsWith("<") && text.endsWith(">")) text = text.slice(1, -1).trim();
   for (const logical of [" dan ", " atau "]) {
     const pair = splitOnce(text, logical);
-    if (pair) return `<${fmtCond(pair[0])}${logical}${fmtCond(pair[1])}>`;
+    if (pair) return `<${fmtCondId(pair[0])}${logical}${fmtCondId(pair[1])}>`;
   }
   for (const op of [" >= ", " <= ", " > ", " < ", " = ", ">=", "<=", ">", "<", "="]) {
     const pair = splitOnce(text, op);
-    if (pair) return `<${fmtInput(pair[0])} ${op.trim()} ${fmtInput(pair[1])}>`;
+    if (pair) return `<${fmtInputId(pair[0])} ${op.trim()} ${fmtInputId(pair[1])}>`;
   }
-  return `<${fmtInput(text)}>`;
+  return `<${fmtInputId(text)}>`;
 }
 
-function normaliseScript(script) {
+function normaliseIndonesian(script) {
   const out = [];
   for (const original of script.split("\n")) {
     const match = /^(\s*)(.*)$/.exec(original);
@@ -152,37 +283,39 @@ function normaliseScript(script) {
     else if (/^(selesai|end)$/i.test(line)) line = "selesai";
     else if (/^ketika bendera hijau diklik$/i.test(line)) line = "ketika bendera hijau diklik";
     else if ((m = /^ulangi\s+(.+?)(?:\s+kali)?$/i.exec(line))) {
-      line = `ulangi ${fmtInput(m[1])} kali`;
+      line = `ulangi ${fmtInputId(m[1])} kali`;
     } else if ((m = /^jika\s+(.+?)(?:\s+maka)?$/i.exec(line))) {
-      line = `jika ${fmtCond(m[1])} maka`;
+      line = `jika ${fmtCondId(m[1])} maka`;
     } else if ((m = /^(katakan|pikirkan|berpikir)\s+(.+?)\s+selama\s+(.+?)\s*(?:dtk|detik)$/i.exec(line))) {
       const verb = m[1].toLowerCase() === "berpikir" ? "pikirkan" : m[1].toLowerCase();
-      line = `${verb} ${fmtInput(m[2])} selama ${fmtInput(m[3])} detik`;
+      line = `${verb} ${fmtInputId(m[2])} selama ${fmtInputId(m[3])} detik`;
     } else if ((m = /^(katakan|pikirkan|berpikir)\s+(.+)$/i.exec(line))) {
       const verb = m[1].toLowerCase() === "berpikir" ? "pikirkan" : m[1].toLowerCase();
-      line = `${verb} ${fmtInput(m[2])}`;
+      line = `${verb} ${fmtInputId(m[2])}`;
     } else if ((m = /^(atur|ubah)\s+([xy])\s+(ke|sebesar|oleh)\s+(.+)$/i.exec(line))) {
       const prep = m[3].toLowerCase() === "ke" ? "ke" : "sebesar";
-      line = `${m[1].toLowerCase()} ${m[2].toLowerCase()} ${prep} ${fmtInput(m[4])}`;
+      line = `${m[1].toLowerCase()} ${m[2].toLowerCase()} ${prep} ${fmtInputId(m[4])}`;
     } else if ((m = /^atur\s+(.+?)\s+ke\s+(.+)$/i.exec(line))) {
-      const variable = m[1].replace(/^\[|\]$/g, "").replace(/\s+v$/, "").trim();
-      line = `atur [${variable}] ke ${fmtInput(m[2])}`;
+      line = `atur ${literalName(m[1])} ke ${fmtInputId(m[2])}`;
     } else if ((m = /^ubah\s+(.+?)\s+(?:oleh|sebesar)\s+(.+)$/i.exec(line))) {
-      const variable = m[1].replace(/^\[|\]$/g, "").replace(/\s+v$/, "").trim();
-      line = `ubah [${variable}] sebesar ${fmtInput(m[2])}`;
+      line = `ubah ${literalName(m[1])} sebesar ${fmtInputId(m[2])}`;
     } else if ((m = /^gerak\s+(.+?)\s+langkah$/i.exec(line))) {
-      line = `gerak ${fmtInput(m[1])} langkah`;
+      line = `gerak ${fmtInputId(m[1])} langkah`;
     } else if ((m = /^putar ke (kanan|kiri)\s+(.+?)\s+derajat$/i.exec(line))) {
       const turn = m[1].toLowerCase() === "kanan" ? "@turnRight" : "@turnLeft";
-      line = `putar ${turn} ${fmtInput(m[2])} derajat`;
+      line = `putar ${turn} ${fmtInputId(m[2])} derajat`;
     } else if ((m = /^pergi ke x:\s*(.+?)\s+y:\s*(.+)$/i.exec(line))) {
-      line = `pergi ke x: ${fmtInput(m[1])} y: ${fmtInput(m[2])}`;
+      line = `pergi ke x: ${fmtInputId(m[1])} y: ${fmtInputId(m[2])}`;
     } else if ((m = /^tunggu\s+(.+?)\s*(?:dtk|detik)$/i.exec(line))) {
-      line = `tunggu ${fmtInput(m[1])} detik`;
+      line = `tunggu ${fmtInputId(m[1])} detik`;
     }
     out.push(indent + line);
   }
   return out.join("\n");
+}
+
+function looksIndonesian(script) {
+  return /(?:^|\n)\s*(?:ketika|selain itu|ulangi|jika|katakan|pikirkan|berpikir|atur|ubah|gerak|putar|tunggu|selalu|pergi ke|tampilkan|sembunyikan|ganti kostum|kostum berikutnya|tanya)\b/i.test(script);
 }
 
 function hasObsolete(node, seen = new Set()) {
@@ -224,8 +357,8 @@ function mount(container, block) {
   if (!script) return fallback(container, source, "Empty Scratch block.");
   let svg;
   try {
-    const normalised = normaliseScript(script);
-    const parsed = scratchblocks.parse(normalised, { languages: ["id"] });
+    const normalised = looksIndonesian(script) ? normaliseIndonesian(script) : normaliseEnglish(script);
+    const parsed = scratchblocks.parse(normalised, { languages: ["en", "id"] });
     if (!parsed || !Array.isArray(parsed.scripts) || parsed.scripts.every((s) => s.isEmpty)) {
       throw new Error("No Scratch blocks found in this fence.");
     }
