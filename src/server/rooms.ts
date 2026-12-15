@@ -670,8 +670,9 @@ export function buildGuestTranscript(code: string, room: Room, guestId?: string)
 	const out: TranscriptEntry[] = [];
 	for (const [mi, m] of record.messages.entries()) {
 		if (m.role === "user") {
-			const text = textOfContent((m as { content?: unknown }).content);
-			if (text) out.push({ t: "msg", role: "user", text });
+			// Host setup prompts / steering turns are host-side only: guests start
+			// at the first assistant message and never receive user-message text,
+			// including a resend of the setup prompt.
 			continue;
 		}
 		if (m.role === "assistant") {

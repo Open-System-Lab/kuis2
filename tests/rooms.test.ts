@@ -73,6 +73,8 @@ test("question fan-out keeps explanation hidden from guests until reveal", () =>
 	assert.ok(before);
 	const beforeStr = JSON.stringify(before);
 	assert.ok(beforeStr.includes("What is the capital of France?"));
+	assert.ok(!beforeStr.includes("Teach me capitals"), "host setup prompt must not reach guests");
+	assert.ok(!before.transcript.some((e: any) => e.t === "msg" && e.role === "user"), "guest transcript starts at the assistant side");
 	assert.ok(!beforeStr.includes(explanation), "guest payload must not contain explanation before reveal");
 	assert.ok(!beforeStr.includes("SECRET_THINK_PARIS"), "unrevealed question thinking must be withheld from guests");
 	const thEntry = before.transcript.find((e: any) => e.t === "thinking");
