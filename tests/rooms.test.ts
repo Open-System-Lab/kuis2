@@ -50,7 +50,6 @@ const record = {
 				], "paris"),
 			],
 		},
-		{ ...assistantBase, id: "m4", role: "assistant", content: [{ type: "text", text: "ANSWER_SIDE_TEXT" }], timestamp: 6 },
 	],
 };
 
@@ -90,6 +89,15 @@ test("question fan-out keeps explanation hidden from guests until reveal", () =>
 
 	const reveal: any = rooms.revealQuestion(code);
 	assert.equal(reveal.ok, true);
+	// after reveal ll receives the answer and appends answer-side prose
+	writeChat(chatId, {
+		...record,
+		messages: [
+			...(record.messages as unknown[]),
+			{ id: "m3", role: "toolResult", toolCallId: "call_q1", toolName: "probe", content: [], isError: false, timestamp: 5 },
+			{ ...assistantBase, id: "m4", role: "assistant", content: [{ type: "text", text: "ANSWER_SIDE_TEXT" }], timestamp: 6 },
+		],
+	});
 	const afterReveal = JSON.stringify(rooms.guestState(code));
 	assert.ok(afterReveal.includes(explanation), "explanation shown after host reveal");
 	assert.ok(afterReveal.includes("\"revealed\":true"));
