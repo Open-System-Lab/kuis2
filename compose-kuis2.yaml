@@ -1,0 +1,36 @@
+# kuis2.fitrafep.com — fork of LearnHarness with a host/guest room layer.
+# Separate volume (kuis2-data, never ll's), separate ports (app 3005, WS 3006,
+# edge 3007). Bring up with:
+#   sudo docker compose -f compose-kuis2.yaml up -d
+services:
+  kuis2:
+    image: kuis2:local
+    container_name: kuis2
+    network_mode: host
+    volumes:
+      - kuis2-data:/data
+    env_file:
+      - /home/ubuntu/.config/kuis2/env
+    environment:
+      LH_ALLOWED_HOSTS: kuis2.fitrafep.com,ebot-oci.tailee5c79.ts.net
+      HOSTNAME: 127.0.0.1
+      PORT: "3005"
+      KUIS2_WS_HOST: 127.0.0.1
+      KUIS2_WS_PORT: "3006"
+      NODE_ENV: production
+      LH_DATA_DIR: /data
+      LH_AUTH_FILE: /data/auth.json
+      CHROME_PATH: /usr/bin/chromium
+    restart: unless-stopped
+
+  kuis2-edge:
+    image: nginx:alpine
+    container_name: kuis2-edge
+    network_mode: host
+    volumes:
+      - ./nginx-kuis2.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+
+volumes:
+  kuis2-data:
+    external: true

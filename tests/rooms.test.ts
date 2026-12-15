@@ -1,0 +1,193 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kuis2-rooms-"));
+process.env.LH_DATA_DIR = tmp;
+process.env.KUIS2_DB_PATH = path.join(tmp, "rooms.db");
+process.env.KUIS2_NO_AI = "1";
+process.env.KUIS2_PUBLIC_URL = "https://kuis2.example";
+fs.mkdirSync(path.join(tmp, "chats"), { recursive: true });
+
+const rooms = await import("../src/server/rooms.ts");
+
+const chatId = "chat_test_1";
+const chatFile = path.join(tmp, "chats", `${chatId}.json`);
+const explanation = "SECRET_EXPLANATION_PARIS";
+const assistantBase = {
+	channel: "final",
+	api: "openai",
+	provider: "custom",
+	model: "cheap",
+	usage: {},
+	stopReason: "stop",
+	timestamp: 2,
+};
+function probeCall(id: string, question: string, expl: string, options: { label: string; value: string }[], correct: string) {
+	return { type: "toolCall", id, name: "probe", arguments: { question, options, explanation: expl, correctAnswer: correct } };
+}
+const record = {
+	id: chatId,
+	title: "Test session",
+	createdAt: "2026-12-14T00:00:00.000Z",
+	updatedAt: "2026-12-14T00:00:00.000Z",
+	version: 1,
+	messages: [
+		{ id: "m1", role: "user", content: [{ type: "text", text: "Teach me capitals" }], timestamp: 1 },
+		{
+			...assistantBase,
+			id: "m2",
+			role: "assistant",
+			content: [
+				{ type: "text", text: "Quick probe:" },
+				probeCall("call_q1", "What is the capital of France?", explanation, [
+					{ label: "Lyon", value: "lyon" },
+					{ label: "Paris", value: "paris" },
+					{ label: "Nice", value: "nice" },
+				], "paris"),
+			],
+		},
+	],
+};
+
+function writeChat(id: string, rec: unknown) {
+	fs.writeFileSync(path.join(tmp, "chats", `${id}.json`), JSON.stringify(rec, null, "\t"));
+}
+writeChat(chatId, record);
+
+after(() => {
+	rooms.resetRoomDbForTests();
+	fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test("question fan-out keeps explanation hidden from guests until reveal", () => {
+	const created = rooms.createRoom(chatId) as any;
+	assert.equal(created.ok, true);
+	const code: string = created.room.code;
+	assert.match(code, /^[A-Z0-9]{6}$/);
+
+	const before: any = rooms.guestState(code);
+	assert.ok(before);
+	const beforeStr = JSON.stringify(before);
+	assert.ok(beforeStr.includes("What is the capital of France?"));
+	assert.ok(!beforeStr.includes(explanation), "guest payload must not contain explanation before reveal");
+	const qEntry = before.transcript.find((e: any) => e.t === "q");
+	assert.ok(qEntry?.question);
+	assert.equal(qEntry.question.revealed, false);
+	assert.equal(qEntry.question.explanation, undefined);
+	assert.equal(qEntry.question.correctLetters, undefined);
+
+	const host: any = rooms.hostState(code);
+	assert.equal(host.question.explanation, explanation);
+	assert.equal(host.question.revealed, false);
+
+	const reveal: any = rooms.revealQuestion(code);
+	assert.equal(reveal.ok, true);
+	const afterReveal = JSON.stringify(rooms.guestState(code));
+	assert.ok(afterReveal.includes(explanation), "explanation shown after host reveal");
+	assert.ok(afterReveal.includes("\"revealed\":true"));
+});
+
+test("guest answers land in room DB and never write the ll chat record (no 409 source)", () => {
+	const cid = "chat_test_ans";
+	const rec = { ...record, id: cid };
+	const file = path.join(tmp, "chats", `${cid}.json`);
+	fs.writeFileSync(file, JSON.stringify(rec, null, "	"));
+	const created: any = rooms.createRoom(cid);
+	assert.equal(created.ok, true);
+	const code: string = created.room.code;
+	const chatBytesBefore = fs.readFileSync(file);
+
+	const g1: any = rooms.joinGuest(code, "Sari");
+	const g2: any = rooms.joinGuest(code, "Budi");
+	assert.equal(g1.ok && g2.ok, true);
+	const state: any = rooms.guestState(code);
+	const qEntry = state.transcript.find((e: any) => e.t === "q");
+	const qid: number = state.activeQuestionId;
+	const options = qEntry.question.options as { letter: string; label: string; value: string }[];
+	assert.equal(options.length, 3);
+
+	const paris = options.find((o) => o.value === "paris")!.letter;
+	const lyon = options.find((o) => o.value === "lyon")!.letter;
+	assert.equal((rooms.submitAnswer(code, g1.guestId, qid, { letters: [paris], confidence: 90, thinking: "capital" }) as any).ok, true);
+	assert.equal((rooms.submitAnswer(code, g2.guestId, qid, { letters: [lyon], confidence: 30, thinking: "guessed" }) as any).ok, true);
+
+	const dup: any = rooms.submitAnswer(code, g1.guestId, qid, { letters: [paris], confidence: 50, thinking: "" });
+	assert.equal(dup.ok, false);
+	assert.equal(dup.status, 409);
+	const bad: any = rooms.submitAnswer(code, g1.guestId, 9999, { letters: [paris], confidence: 50, thinking: "" });
+	assert.equal(bad.ok, false);
+
+	const host: any = rooms.hostState(code);
+	assert.equal(host.answeredCount, 2);
+	assert.equal(host.meanConfidence, 60);
+	const dParis = host.distribution.find((d: any) => d.letter === paris);
+	const dLyon = host.distribution.find((d: any) => d.letter === lyon);
+	assert.equal(dParis.count, 1);
+	assert.deepEqual(dParis.names, ["Sari"]);
+	assert.equal(dLyon.count, 1);
+	assert.deepEqual(dLyon.names, ["Budi"]);
+	const stored = rooms.roomDb().prepare("SELECT letters, confidence, thinking FROM answers WHERE question_id = ? ORDER BY created_at ASC").all(qid) as any[];
+	assert.equal(JSON.parse(stored[0].letters).length, 1);
+	assert.equal(stored[0].confidence, 90);
+	assert.equal(stored[0].thinking, "capital");
+
+	// HARD RULE: the ll chat record is byte-identical; guests are not learner messages.
+	const chatAfter = fs.readFileSync(file);
+	assert.ok(chatAfter.equals(chatBytesBefore), "guest answer path must not modify the ll chat record");
+	const parsed = JSON.parse(chatAfter.toString("utf8"));
+	assert.equal(parsed.messages.length, record.messages.length, "no message appended to the ll chat by guests");
+	assert.equal((rooms.revealQuestion(code) as any).ok, true);
+	assert.ok(fs.readFileSync(file).equals(chatBytesBefore), "reveal must not write the ll chat record");
+	const afterReveal: any = rooms.submitAnswer(code, g1.guestId, qid, { letters: [paris], confidence: 50, thinking: "" });
+	assert.equal(afterReveal.ok, false, "answers after reveal are locked");
+	rooms.hostState(code);
+	assert.ok(fs.readFileSync(file).equals(chatBytesBefore));
+});
+
+test("guest transcript never leaks turns after an unrevealed active question", () => {
+	const cid = "chat_test_2";
+	writeChat(cid, { ...record, id: cid, title: "Leak check" });
+	const created: any = rooms.createRoom(cid);
+	assert.equal(created.ok, true);
+	// room question row is persisted while the question is pending (real flow)
+	assert.ok(rooms.syncRoomQuestion(created.room.code));
+	// then the host answers in ll and a later assistant message lands
+	const rec = {
+		id: cid,
+		title: "Leak check",
+		version: 1,
+		messages: [
+			...(record.messages as unknown[]),
+			{ ...assistantBase, id: "late", role: "assistant", content: [{ type: "text", text: "LEAKED_AFTER_QUESTION" }] },
+		],
+	};
+	writeChat(cid, rec);
+	const state: any = rooms.guestState(created.room.code);
+	const str = JSON.stringify(state);
+	assert.ok(!str.includes("LEAKED_AFTER_QUESTION"), "post-question assistant text is withheld until reveal");
+	assert.ok(str.includes("What is the capital of France?"));
+});
+
+test("a newer pending question call replaces the active room question", () => {
+	const cid = "chat_test_3";
+	const rec = {
+		id: cid,
+		title: "Two questions",
+		version: 1,
+		messages: [
+			record.messages[0],
+			{ ...assistantBase, id: "a1", role: "assistant", content: [probeCall("call_a", "Q one?", "E1", [{ label: "X", value: "x" }, { label: "Y", value: "y" }], "x")] },
+			{ id: "tr1", role: "toolResult", toolCallId: "call_a", toolName: "probe", content: [], isError: false, timestamp: 3 },
+			{ ...assistantBase, id: "a2", role: "assistant", content: [probeCall("call_b", "Q two?", "E2", [{ label: "P", value: "p" }, { label: "Q", value: "q" }], "q")] },
+		],
+	};
+	writeChat(cid, rec);
+	const created: any = rooms.createRoom(cid);
+	assert.equal(created.ok, true);
+	const q: any = rooms.syncRoomQuestion(created.room.code);
+	assert.equal(q.payload.question, "Q two?");
+	assert.equal(q.payload.explanation, "E2");
+});

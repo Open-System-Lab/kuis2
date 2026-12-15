@@ -7,5 +7,18 @@ export async function register() {
 		const { initializePlugins } = await import("./src/server/plugins.ts");
 		try { await initializePlugins(); }
 		catch (error) { console.error("[plugins] Initialization failed; plugin management will report the error:", error); }
+		const { ensureCookieSaltFile } = await import("./src/server/room-auth.ts");
+		ensureCookieSaltFile();
+		if (process.env.KUIS2_WS_DISABLED !== "1") {
+			try {
+				const { startRoomWs } = await import("./src/server/room-ws.ts");
+				startRoomWs();
+			} catch (error) {
+				console.error("[kuis2-ws] failed to start:", error);
+			}
+		}
+		if (process.env.NEXT_PHASE !== "phase-production-build" && !process.env.KUIS2_HOST_PASSWORD) {
+			console.error("[kuis2] KUIS2_HOST_PASSWORD is not set — host routes refuse with 503 until configured.");
+		}
 	}
 }

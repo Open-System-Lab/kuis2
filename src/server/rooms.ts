@@ -1,0 +1,598 @@
+/**
+ * kuis2 room layer. A room binds one ll chat (the host session) to a 6-char
+ * code. The host session is the ONLY writer to the ll chat record; this
+ * module reads chat JSON and writes solely to its own SQLite file
+ * (LH_DATA_DIR/rooms.db). Guest answers never become learner messages —
+ * they live in `answers`, so they can never 409 the host's in-flight turn.
+ */
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { PATHS } from "../../config.ts";
+import { pendingQuestionOf, type LhMessage } from "../core/native-messages.ts";
+import { QUESTION_TOOLS } from "../core/pending.ts";
+import { parseQuestionInput } from "../core/tool-parts.ts";
+import { questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
+
+export type RoomKind = "quiz" | "ask" | "explain";
+export interface RoomOption { letter: string; label: string; value: string }
+export interface QuestionPayload {
+	toolCallId: string;
+	tool: string;
+	kind: RoomKind;
+	question: string;
+	context?: string;
+	mode: "single-select" | "multi-select" | "text";
+	multiSelect: boolean;
+	options: RoomOption[];
+	/** Committed explanation / committed answer — host + post-reveal guests only. */
+	explanation?: string;
+	correctLetters?: string[];
+	correctValues?: string[];
+}
+interface QuestionRow {
+	id: number;
+	code: string;
+	tool_call_id: string;
+	tool: string;
+	payload: QuestionPayload;
+	created_at: number;
+	revealed_at: number | null;
+}
+interface GuestRow { id: string; code: string; name: string; created_at: number }
+interface AnswerRow { question_id: number; guest_id: string; letters: string[]; text: string | null; confidence: number | null; thinking: string | null; created_at: number }
+interface ChatRecordLite { id: string; title?: string; messages?: LhMessage[]; kind?: string }
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+let dbSingleton: DatabaseSync | null = null;
+
+function dbPath(): string {
+	return process.env.KUIS2_DB_PATH || path.join(PATHS.data, "rooms.db");
+}
+
+export function roomDb(): DatabaseSync {
+	if (dbSingleton) return dbSingleton;
+	const file = dbPath();
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	const db = new DatabaseSync(file);
+	db.exec(`
+		CREATE TABLE IF NOT EXISTS rooms (
+			code TEXT PRIMARY KEY,
+			chat_id TEXT NOT NULL UNIQUE,
+			created_at INTEGER NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS guests (
+			id TEXT PRIMARY KEY,
+			code TEXT NOT NULL,
+			name TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS questions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			code TEXT NOT NULL,
+			tool_call_id TEXT NOT NULL,
+			tool TEXT NOT NULL,
+			payload TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			revealed_at INTEGER,
+			UNIQUE(code, tool_call_id)
+		);
+		CREATE TABLE IF NOT EXISTS answers (
+			question_id INTEGER NOT NULL,
+			guest_id TEXT NOT NULL,
+			letters TEXT NOT NULL,
+			text TEXT,
+			confidence INTEGER,
+			thinking TEXT,
+			created_at INTEGER NOT NULL,
+			PRIMARY KEY (question_id, guest_id)
+		);
+		CREATE TABLE IF NOT EXISTS reactions (
+			question_id INTEGER NOT NULL,
+			signature TEXT NOT NULL,
+			text TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			PRIMARY KEY (question_id, signature)
+		);
+	`);
+	dbSingleton = db;
+	return db;
+}
+
+/** Test hook: drop the cached connection so a new KUIS2_DB_PATH is honoured. */
+export function resetRoomDbForTests(): void {
+	try { dbSingleton?.close(); } catch { /* ignore */ }
+	dbSingleton = null;
+}
+
+function chatFile(chatId: string): string | null {
+	if (!/^[A-Za-z0-9_-]+$/.test(chatId)) return null;
+	return path.join(PATHS.chats, `${chatId}.json`);
+}
+
+export function readChatRecord(chatId: string): ChatRecordLite | null {
+	const file = chatFile(chatId);
+	if (!file) return null;
+	try {
+		return JSON.parse(fs.readFileSync(file, "utf8")) as ChatRecordLite;
+	} catch {
+		return null;
+	}
+}
+
+function newCode(): string {
+	for (;;) {
+		let code = "";
+		for (let i = 0; i < 6; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+		const exists = roomDb().prepare("SELECT 1 FROM rooms WHERE code = ?").get(code);
+		if (!exists) return code;
+	}
+}
+
+export interface Room { code: string; chatId: string; createdAt: number }
+
+function rowToRoom(r: Record<string, unknown>): Room {
+	return { code: String(r.code), chatId: String(r.chat_id), createdAt: Number(r.created_at) };
+}
+
+export function getRoomByCode(code: string): Room | null {
+	const r = roomDb().prepare("SELECT * FROM rooms WHERE code = ?").get(code.toUpperCase()) as Record<string, unknown> | undefined;
+	return r ? rowToRoom(r) : null;
+}
+
+export function getRoomByChat(chatId: string): Room | null {
+	const r = roomDb().prepare("SELECT * FROM rooms WHERE chat_id = ?").get(chatId) as Record<string, unknown> | undefined;
+	return r ? rowToRoom(r) : null;
+}
+
+export function createRoom(chatId: string): { ok: true; room: Room } | { ok: false; status: number; error: string } {
+	if (!readChatRecord(chatId)) return { ok: false, status: 404, error: "Unknown session" };
+	const existing = getRoomByChat(chatId);
+	if (existing) return { ok: true, room: existing };
+	const room: Room = { code: newCode(), chatId, createdAt: Date.now() };
+	roomDb().prepare("INSERT INTO rooms (code, chat_id, created_at) VALUES (?, ?, ?)").run(room.code, room.chatId, room.createdAt);
+	return { ok: true, room };
+}
+
+export function joinUrlFor(code: string): string {
+	const base = (process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com").replace(/\/$/, "");
+	return `${base}/join/${code}`;
+}
+
+export function joinGuest(code: string, rawName: unknown): { ok: true; guestId: string; name: string } | { ok: false; status: number; error: string } {
+	const room = getRoomByCode(code);
+	if (!room) return { ok: false, status: 404, error: "No such room" };
+	const name = typeof rawName === "string" ? rawName.trim().slice(0, 40) : "";
+	if (!name) return { ok: false, status: 400, error: "Name is required" };
+	const id = `g_${randomBytes(6).toString("hex")}`;
+	roomDb().prepare("INSERT INTO guests (id, code, name, created_at) VALUES (?, ?, ?, ?)").run(id, room.code, name, Date.now());
+	return { ok: true, guestId: id, name };
+}
+
+export function getGuest(code: string, guestId: string): GuestRow | null {
+	const r = roomDb().prepare("SELECT * FROM guests WHERE id = ? AND code = ?").get(guestId, code.toUpperCase()) as Record<string, unknown> | undefined;
+	return r ? { id: String(r.id), code: String(r.code), name: String(r.name), created_at: Number(r.created_at) } : null;
+}
+
+export function listGuests(code: string): GuestRow[] {
+	const rows = roomDb().prepare("SELECT * FROM guests WHERE code = ? ORDER BY created_at ASC").all(code.toUpperCase()) as Record<string, unknown>[];
+	return rows.map((r) => ({ id: String(r.id), code: String(r.code), name: String(r.name), created_at: Number(r.created_at) }));
+}
+
+// ─── question extraction (read-only over the chat record) ──────────────────
+
+function normalizeQuestion(tool: string, toolCallId: string, input: unknown): QuestionPayload | null {
+	if (!(QUESTION_TOOLS as readonly string[]).includes(tool)) return null;
+	const raw = (input ?? {}) as Record<string, unknown>;
+	const parsed = parseQuestionInput(tool, input) as unknown as Record<string, unknown> | undefined;
+	const src = parsed ?? raw;
+	const kind: RoomKind = tool === "quiz" || tool === "probe" ? "quiz" : tool === "explain" || tool === "recall" ? "explain" : "ask";
+	const question = typeof src.question === "string" ? src.question : "";
+	if (!question.trim()) return null;
+	const multiSelect = src.multiSelect === true;
+	let rawOptions = src.options;
+	if (typeof rawOptions === "string") {
+		try { rawOptions = JSON.parse(rawOptions); } catch { rawOptions = undefined; }
+	}
+	const { options } = questionDisplayOptions(Array.isArray(rawOptions) ? rawOptions as { label: string; value?: string }[] : undefined, kind, multiSelect, toolCallId);
+	const opts: RoomOption[] = options.map((o: QuizOption, i: number) => ({ letter: LETTERS[i]!, label: o.label, value: o.value }));
+	const mode: QuestionPayload["mode"] = opts.length === 0 ? "text" : multiSelect ? "multi-select" : "single-select";
+	const payload: QuestionPayload = {
+		toolCallId,
+		tool,
+		kind,
+		question,
+		...(typeof src.details === "string" && src.details.trim() ? { context: src.details } : {}),
+		mode,
+		multiSelect,
+		options: opts,
+	};
+	if (kind === "quiz" && typeof src.explanation === "string") payload.explanation = src.explanation;
+	if (kind === "quiz" && (typeof src.correctAnswer === "string" || Array.isArray(src.correctAnswer))) {
+		const resolved = resolveCorrect(src.correctAnswer as string | string[], options);
+		if (!resolved.error && resolved.indices.length > 0) {
+			payload.correctLetters = resolved.indices.map((i) => LETTERS[i - 1]!).filter(Boolean);
+			payload.correctValues = resolved.indices.map((i) => options[i - 1]?.value).filter((v): v is string => typeof v === "string");
+		}
+	}
+	if (kind === "explain" && typeof src.correctAnswer === "string") payload.explanation = src.correctAnswer;
+	return payload;
+}
+
+function rowToQuestion(r: Record<string, unknown>): QuestionRow {
+	return {
+		id: Number(r.id),
+		code: String(r.code),
+		tool_call_id: String(r.tool_call_id),
+		tool: String(r.tool),
+		payload: JSON.parse(String(r.payload)) as QuestionPayload,
+		created_at: Number(r.created_at),
+		revealed_at: r.revealed_at === null || r.revealed_at === undefined ? null : Number(r.revealed_at),
+	};
+}
+
+/** Read the chat record and persist a room question row when a new pending
+ *  question tool call is present. Read-only on the chat: never saves. */
+export function syncRoomQuestion(code: string): QuestionRow | null {
+	const room = getRoomByCode(code);
+	if (!room) return null;
+	const key = room.code;
+	const record = readChatRecord(room.chatId);
+	const pending = record?.messages ? pendingQuestionOf(record.messages) : null;
+	if (pending) {
+		const payload = normalizeQuestion(pending.tool, pending.toolCallId, pending.input);
+		if (payload) {
+			const exists = roomDb().prepare("SELECT 1 FROM questions WHERE code = ? AND tool_call_id = ?").get(key, pending.toolCallId);
+			if (!exists) {
+				roomDb().prepare("INSERT OR IGNORE INTO questions (code, tool_call_id, tool, payload, created_at) VALUES (?, ?, ?, ?, ?)")
+					.run(key, pending.toolCallId, pending.tool, JSON.stringify(payload), Date.now());
+			}
+		}
+	}
+	return latestQuestion(key);
+}
+
+export function latestQuestion(code: string): QuestionRow | null {
+	const r = roomDb().prepare("SELECT * FROM questions WHERE code = ? ORDER BY id DESC LIMIT 1").get(code.toUpperCase()) as Record<string, unknown> | undefined;
+	return r ? rowToQuestion(r) : null;
+}
+
+export function safeQuestion(q: QuestionRow): Record<string, unknown> {
+	const base: Record<string, unknown> = {
+		id: q.id,
+		toolCallId: q.tool_call_id,
+		tool: q.tool,
+		kind: q.payload.kind,
+		question: q.payload.question,
+		...(q.payload.context ? { context: q.payload.context } : {}),
+		mode: q.payload.mode,
+		multiSelect: q.payload.multiSelect,
+		options: q.payload.options,
+		revealed: q.revealed_at !== null,
+	};
+	if (q.revealed_at !== null) {
+		if (q.payload.explanation !== undefined) base.explanation = q.payload.explanation;
+		if (q.payload.correctLetters) base.correctLetters = q.payload.correctLetters;
+		if (q.payload.correctValues) base.correctValues = q.payload.correctValues;
+	}
+	return base;
+}
+
+// ─── answers ────────────────────────────────────────────────────────────────
+
+function answersFor(questionId: number): AnswerRow[] {
+	const rows = roomDb().prepare("SELECT * FROM answers WHERE question_id = ? ORDER BY created_at ASC").all(questionId) as Record<string, unknown>[];
+	return rows.map((r) => ({
+		question_id: Number(r.question_id),
+		guest_id: String(r.guest_id),
+		letters: JSON.parse(String(r.letters)) as string[],
+		text: r.text === null ? null : String(r.text),
+		confidence: r.confidence === null ? null : Number(r.confidence),
+		thinking: r.thinking === null ? null : String(r.thinking),
+		created_at: Number(r.created_at),
+	}));
+}
+
+export interface SubmitAnswerInput { letters?: unknown; confidence?: unknown; thinking?: unknown; text?: unknown }
+
+export function submitAnswer(code: string, guestId: string, questionId: number, input: SubmitAnswerInput):
+	| { ok: true; questionId: number }
+	| { ok: false; status: number; error: string } {
+	const room = getRoomByCode(code);
+	if (!room) return { ok: false, status: 404, error: "No such room" };
+	const guest = getGuest(room.code, guestId);
+	if (!guest) return { ok: false, status: 403, error: "Join the room first" };
+	const r = roomDb().prepare("SELECT * FROM questions WHERE id = ? AND code = ?").get(questionId, room.code) as Record<string, unknown> | undefined;
+	if (!r) return { ok: false, status: 404, error: "No such question" };
+	const q = rowToQuestion(r);
+	if (q.revealed_at !== null) return { ok: false, status: 409, error: "Question already revealed" };
+	const valid = new Set(q.payload.options.map((o) => o.letter));
+	let letters: string[] = [];
+	if (Array.isArray(input.letters)) {
+		letters = [...new Set(input.letters.filter((l): l is string => typeof l === "string").map((l) => l.trim().toUpperCase()))].filter((l) => valid.has(l));
+		if (!q.payload.multiSelect && letters.length > 1) letters = letters.slice(0, 1);
+		// keep display order
+		letters.sort((a, b) => q.payload.options.findIndex((o) => o.letter === a) - q.payload.options.findIndex((o) => o.letter === b));
+	}
+	const text = typeof input.text === "string" && input.text.trim() ? input.text.trim().slice(0, 2000) : null;
+	if (q.payload.mode !== "text" && letters.length === 0) return { ok: false, status: 400, error: "Pick at least one option" };
+	if (q.payload.mode === "text" && !text && !(typeof input.thinking === "string" && input.thinking.trim())) {
+		return { ok: false, status: 400, error: "Answer is required" };
+	}
+	let confidence = typeof input.confidence === "number" && Number.isFinite(input.confidence) ? Math.round(input.confidence) : 50;
+	confidence = Math.max(0, Math.min(100, confidence));
+	const thinking = typeof input.thinking === "string" ? input.thinking.trim().slice(0, 600) : "";
+	const existing = roomDb().prepare("SELECT 1 FROM answers WHERE question_id = ? AND guest_id = ?").get(questionId, guest.id);
+	if (existing) return { ok: false, status: 409, error: "Already answered" };
+	// ROOM DB ONLY — the ll chat record is never written here.
+	roomDb().prepare("INSERT INTO answers (question_id, guest_id, letters, text, confidence, thinking, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+		.run(questionId, guest.id, JSON.stringify(letters), text, confidence, thinking || null, Date.now());
+	return { ok: true, questionId };
+}
+
+export function revealQuestion(code: string, questionId?: number):
+	| { ok: true; questionId: number }
+	| { ok: false; status: number; error: string } {
+	const room = getRoomByCode(code);
+	if (!room) return { ok: false, status: 404, error: "No such room" };
+	const q = questionId !== undefined
+		? (() => { const r = roomDb().prepare("SELECT * FROM questions WHERE id = ? AND code = ?").get(questionId, room.code) as Record<string, unknown> | undefined; return r ? rowToQuestion(r) : null; })()
+		: syncRoomQuestion(room.code);
+	if (!q) return { ok: false, status: 404, error: "No question yet" };
+	if (q.revealed_at === null) {
+		roomDb().prepare("UPDATE questions SET revealed_at = ? WHERE id = ?").run(Date.now(), q.id);
+	}
+	return { ok: true, questionId: q.id };
+}
+
+// ─── AI reaction (same gateway as ll: 9router custom provider) ─────────────
+
+interface AnswerView { guestId: string; name: string; letters: string[]; confidence: number | null; thinking: string | null; text: string | null; createdAt: number }
+
+function answerViews(code: string, questionId: number): AnswerView[] {
+	const names = new Map(listGuests(code).map((g) => [g.id, g.name]));
+	return answersFor(questionId).map((a) => ({
+		guestId: a.guest_id,
+		name: names.get(a.guest_id) ?? "Guest",
+		letters: a.letters,
+		confidence: a.confidence,
+		thinking: a.thinking,
+		text: a.text,
+		createdAt: a.created_at,
+	}));
+}
+
+function routerKey(): string | null {
+	try {
+		const file = process.env.LH_AUTH_FILE || path.join(PATHS.data, "auth.json");
+		const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+		if (typeof parsed.CUSTOM_OPENAI_API_KEY === "string" && parsed.CUSTOM_OPENAI_API_KEY) return parsed.CUSTOM_OPENAI_API_KEY;
+	} catch { /* fall through */ }
+	return process.env.KUIS2_ROUTER_KEY || process.env.OPENAI_API_KEY || null;
+}
+
+function reactionSignature(answers: AnswerView[]): string {
+	return createHash("sha1").update(JSON.stringify(answers.map((a) => [a.guestId, a.letters, a.confidence]))).digest("hex");
+}
+
+const reactionsInFlight = new Set<string>();
+
+function scheduleReaction(question: QuestionRow, answers: AnswerView[], signature: string): void {
+	const key = `${question.id}:${signature}`;
+	if (reactionsInFlight.has(key)) return;
+	if (process.env.KUIS2_NO_AI === "1") return;
+	const apiKey = routerKey();
+	if (!apiKey) return;
+	reactionsInFlight.add(key);
+	const q = question.payload;
+	const optLines = q.options.map((o) => `${o.letter}. ${o.label}`).join("\n");
+	const answerLines = answers.map((a) => {
+		const pick = a.letters.length ? a.letters.join(",") : (a.text ?? "(free text)");
+		const conf = a.confidence !== null ? ` (${a.confidence}% confident)` : "";
+		const think = a.thinking ? ` — thinking: "${a.thinking.slice(0, 200)}"` : "";
+		return `- ${a.name}: ${pick}${conf}${think}`;
+	}).join("\n");
+	const prompt = `You are watching a live classroom quiz.\n\nQUESTION: ${q.question}\n\nOPTIONS:\n${optLines}\n\nPARTICIPANT PICKS:\n${answerLines}\n\nWrite 2-3 short sentences reacting to the room's picks: name who/what the majority chose, what misconception that reveals if they are wrong, and what the teacher should clarify next. Do not restate the whole question. Plain text, no markdown headers.`;
+	const url = `${(process.env.KUIS2_ROUTER_URL || "http://127.0.0.1:20129/v1").replace(/\/$/, "")}/chat/completions`;
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), 30000);
+	void fetch(url, {
+		method: "POST",
+		headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+		body: JSON.stringify({ model: "cheap", stream: false, max_tokens: 800, messages: [{ role: "user", content: prompt }] }),
+		signal: controller.signal,
+	}).then(async (res) => {
+		const body = await res.text();
+		let content = "";
+		try {
+			const json = JSON.parse(body) as { choices?: { message?: { content?: string } }[] };
+			content = json.choices?.[0]?.message?.content ?? "";
+		} catch {
+			// tolerate SSE-framed bodies
+			const lines = body.split(/\r?\n/).filter((l) => l.startsWith("data:") && !l.includes("[DONE]"));
+			for (const line of lines) {
+				try {
+					const json = JSON.parse(line.slice(5).trim()) as { choices?: { delta?: { content?: string }; message?: { content?: string } }[] };
+					content += json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content ?? "";
+				} catch { /* skip */ }
+			}
+		}
+		content = content.trim();
+		if (content) {
+			roomDb().prepare("INSERT OR REPLACE INTO reactions (question_id, signature, text, created_at) VALUES (?, ?, ?, ?)").run(question.id, signature, content, Date.now());
+		}
+	}).catch((err) => {
+		console.error("[kuis2] reaction failed:", err instanceof Error ? err.message : err);
+	}).finally(() => {
+		clearTimeout(timer);
+		reactionsInFlight.delete(key);
+	});
+}
+
+// ─── guest state / transcript ───────────────────────────────────────────────
+
+function textOfContent(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	const parts: string[] = [];
+	for (const part of content) {
+		if (part && typeof part === "object" && (part as { type?: string }).type === "text") {
+			const t = (part as { text?: unknown }).text;
+			if (typeof t === "string") parts.push(t);
+		}
+	}
+	return parts.join("\n").trim();
+}
+
+function parseArgs(args: unknown): unknown {
+	if (typeof args === "string") {
+		try { return JSON.parse(args); } catch { return args; }
+	}
+	return args;
+}
+
+export interface TranscriptEntry {
+	t: "msg" | "q";
+	role?: "user" | "assistant";
+	text?: string;
+	questionId?: number;
+}
+
+export function buildGuestTranscript(code: string, room: Room, guestId?: string): TranscriptEntry[] {
+	const record = readChatRecord(room.chatId);
+	if (!record?.messages) return [];
+	const rows = roomDb().prepare("SELECT * FROM questions WHERE code = ? ORDER BY id ASC").all(room.code) as Record<string, unknown>[];
+	const byCall = new Map(rows.map((r) => [rowToQuestion(r).tool_call_id, rowToQuestion(r)]));
+	const latest = rows.length ? rowToQuestion(rows[rows.length - 1]!) : null;
+
+	// If the latest question has not been revealed, stop the transcript at the
+	// assistant message carrying that call — later turns may spell out the
+	// answer/reasoning before the host reveals it.
+	const stopAtCall = latest && latest.revealed_at === null ? latest.tool_call_id : null;
+	const out: TranscriptEntry[] = [];
+	for (const m of record.messages) {
+		if (m.role === "user") {
+			const text = textOfContent((m as { content?: unknown }).content);
+			if (text) out.push({ t: "msg", role: "user", text });
+			continue;
+		}
+		if (m.role === "assistant") {
+			let sawStop = false;
+			for (const block of m.content as unknown[]) {
+				if (!block || typeof block !== "object") continue;
+				const b = block as { type?: string; text?: string; id?: string; name?: string; arguments?: unknown };
+				if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
+					out.push({ t: "msg", role: "assistant", text: b.text });
+				} else if (b.type === "toolCall" && typeof b.name === "string" && typeof b.id === "string" && (QUESTION_TOOLS as readonly string[]).includes(b.name)) {
+					const q = byCall.get(b.id);
+					if (q) {
+						out.push({ t: "q", questionId: q.id });
+						if (stopAtCall && b.id === stopAtCall) sawStop = true;
+					}
+					// other question calls (not captured) are dropped
+					void parseArgs(b.arguments);
+				}
+			}
+			if (sawStop) break;
+			continue;
+		}
+		// toolResult / custom markers are never shown to guests
+	}
+	return out;
+}
+
+export function guestState(code: string, guestId?: string): Record<string, unknown> | null {
+	const room = getRoomByCode(code);
+	if (!room) return null;
+	const question = syncRoomQuestion(room.code);
+	const record = readChatRecord(room.chatId);
+	const guests = listGuests(room.code);
+	const rows = roomDb().prepare("SELECT * FROM questions WHERE code = ? ORDER BY id ASC").all(room.code) as Record<string, unknown>[];
+	const questions = new Map(rows.map((r) => { const q = rowToQuestion(r); return [q.id, q] as const; }));
+	const mine = guestId
+		? new Map(
+			(roomDb().prepare("SELECT a.* FROM answers a JOIN questions q ON q.id = a.question_id WHERE q.code = ? AND a.guest_id = ?").all(room.code, guestId) as Record<string, unknown>[])
+				.map((a) => [Number(a.question_id), { letters: JSON.parse(String(a.letters)) as string[], text: a.text === null ? null : String(a.text), confidence: a.confidence === null ? null : Number(a.confidence), thinking: a.thinking === null ? null : String(a.thinking) }] as const),
+		)
+		: new Map();
+	const transcript = buildGuestTranscript(room.code, room, guestId).map((e) => {
+		if (e.t === "msg") return e;
+		const q = e.questionId !== undefined ? questions.get(e.questionId) : undefined;
+		if (!q) return null;
+		return { t: "q", question: safeQuestion(q), myAnswer: mine.get(q.id) ?? null };
+	}).filter((e) => e !== null);
+	const answersCount = question ? answersFor(question.id).length : 0;
+	return {
+		code: room.code,
+		title: record?.title ?? "Session",
+		guests: guests.length,
+		activeQuestionId: question?.id ?? null,
+		answeredCount: answersCount,
+		transcript,
+	};
+}
+
+// ─── host state ────────────────────────────────────────────────────────────
+
+export function hostState(code: string): Record<string, unknown> | null {
+	const room = getRoomByCode(code);
+	if (!room) return null;
+	const question = syncRoomQuestion(room.code);
+	const record = readChatRecord(room.chatId);
+	const guests = listGuests(room.code);
+	const answers = question ? answerViews(room.code, question.id) : [];
+	const dist = (question?.payload.options ?? []).map((o) => {
+		const pickers = answers.filter((a) => a.letters.includes(o.letter));
+		return { letter: o.letter, label: o.label, count: pickers.length, names: pickers.map((p) => p.name) };
+	});
+	const confs = answers.map((a) => a.confidence).filter((c): c is number => typeof c === "number");
+	const meanConfidence = confs.length ? Math.round((confs.reduce((s, c) => s + c, 0) / confs.length) * 10) / 10 : null;
+	let reaction: string | null = null;
+	if (question && answers.length > 0) {
+		const signature = reactionSignature(answers);
+		const r = roomDb().prepare("SELECT text FROM reactions WHERE question_id = ? AND signature = ?").get(question.id, signature) as { text?: string } | undefined;
+		if (r?.text) reaction = r.text;
+		else scheduleReaction(question, answers, signature);
+		// keep the latest cached reaction visible while a new one computes
+		if (!reaction) {
+			const prev = roomDb().prepare("SELECT text FROM reactions WHERE question_id = ? ORDER BY created_at DESC LIMIT 1").get(question.id) as { text?: string } | undefined;
+			if (prev?.text && answers.length === 1) reaction = null;
+		}
+	}
+	return {
+		code: room.code,
+		chatId: room.chatId,
+		title: record?.title ?? "Session",
+		joinUrl: joinUrlFor(room.code),
+		guests: guests.map((g) => ({ id: g.id, name: g.name })),
+		answeredCount: answers.length,
+		meanConfidence,
+		reaction,
+		question: question ? {
+			...safeQuestion(question),
+			explanation: question.payload.explanation ?? null,
+			correctLetters: question.payload.correctLetters ?? null,
+			correctValues: question.payload.correctValues ?? null,
+			revealed: question.revealed_at !== null,
+		} : null,
+		distribution: dist,
+		answers: answers.map((a) => ({ guestId: a.guestId, name: a.name, letters: a.letters, confidence: a.confidence, thinking: a.thinking, text: a.text, createdAt: a.createdAt })),
+	};
+}
+
+/** Shared snapshot the WS broadcaster diffs and pushes. */
+export function sharedSnapshot(code: string): Record<string, unknown> | null {
+	const room = getRoomByCode(code);
+	if (!room) return null;
+	const q = syncRoomQuestion(room.code);
+	const guests = listGuests(room.code).length;
+	return {
+		question: q ? safeQuestion(q) : null,
+		revealed: q ? q.revealed_at !== null : false,
+		answered: q ? answersFor(q.id).length : 0,
+		guests,
+	};
+}
