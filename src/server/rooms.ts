@@ -179,12 +179,12 @@ function seedBreakglassHost(db: DatabaseSync): void {
 			}
 			return;
 		}
-		let email = normalizeEmail(process.env.KUIS2_HOST_EMAIL) ?? "admin@openquiz.local";
-		if (db.prepare("SELECT 1 FROM hosts WHERE email = ?").get(email)) email = "breakglass@openquiz.local";
+		let email = normalizeEmail(process.env.KUIS2_HOST_EMAIL) ?? "admin@openmastery.local";
+		if (db.prepare("SELECT 1 FROM hosts WHERE email = ?").get(email)) email = "breakglass@openmastery.local";
 		db.prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status) VALUES (?, ?, ?, ?, ?, 'active')")
 			.run("breakglass", email, hashPassword(pw), "Admin", Date.now());
 	} catch (err) {
-		console.error("[openquiz] break-glass seed failed:", err instanceof Error ? err.message : err);
+		console.error("[openmastery] break-glass seed failed:", err instanceof Error ? err.message : err);
 	}
 }
 

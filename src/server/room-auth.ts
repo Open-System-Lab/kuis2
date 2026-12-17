@@ -1,5 +1,5 @@
 /**
- * openquiz host gate. Guest join/answer routes stay public; every host page
+ * openmastery host gate. Guest join/answer routes stay public; every host page
  * and API route needs a signed session cookie bound to a host account (or
  * the env-password break-glass admin). The cookie holds hostId + expiry,
  * HMAC-signed with a per-data-dir secret shared across Next's bundles.
@@ -41,7 +41,7 @@ export function hostPassword(env: Record<string, string | undefined> = process.e
 }
 
 function sign(payload: string): Buffer {
-	return createHmac("sha256", `openquiz-host-session:${bootSalt()}`).update(payload).digest();
+	return createHmac("sha256", `openmastery-host-session:${bootSalt()}`).update(payload).digest();
 }
 
 export function makeHostCookieValue(hostId: string, now = Date.now()): string {

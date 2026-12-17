@@ -3,7 +3,7 @@ import { apiRequestRefusal } from "./src/server/desktop-access.ts";
 import { hostAuthorized, isPublicPath } from "./src/server/room-auth.ts";
 
 /** Protects API methods, including SSE and spending/settings routes — plus
- * the openquiz host gate: only login/signup and the guest join surface are
+ * the openmastery host gate: only login/signup and the guest join surface are
  * public. The one streamed document route keeps its in-handler request
  * policy (exempted from this matcher, as before) to avoid Next's truncated
  * Proxy body clone. */

@@ -18,7 +18,7 @@ export async function register() {
 			}
 		}
 		if (process.env.NEXT_PHASE !== "phase-production-build" && !process.env.KUIS2_HOST_PASSWORD) {
-			console.warn("[openquiz] KUIS2_HOST_PASSWORD is not set — admin break-glass disabled; host accounts and signup still work.");
+			console.warn("[openmastery] KUIS2_HOST_PASSWORD is not set — admin break-glass disabled; host accounts and signup still work.");
 		}
 	}
 }

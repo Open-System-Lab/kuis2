@@ -37,7 +37,7 @@ export default function SignupPage() {
 	return (
 		<main className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
 			<form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
-				<h1 className="font-title text-2xl tracking-tight">openquiz host</h1>
+				<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Create a host account for this deployment.</p>
 				<label className="mt-5 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email">Email</label>
 				<input
