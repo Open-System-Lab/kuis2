@@ -1,4 +1,6 @@
 import { isPluginHostError } from "./plugin-host.ts";
+import { requestHostId } from "./host-access.ts";
+import { withHost } from "./host-context.ts";
 import { apiRequestRefusal } from "./desktop-access.ts";
 import type { PluginFrontendContext, PluginInfo } from "../core/plugins.ts";
 
@@ -60,8 +62,10 @@ export function createPluginTransport(deps: { getHost(): Promise<PluginTransport
 		call: (id: string, request: Request) => guarded(async () => {
 			const body = await objectBody(request);
 			if (typeof body.operation !== "string" || !body.operation.trim()) throw new InputError("operation must be a nonempty string");
+			const hostId = requestHostId(request);
 			const host = await deps.getHost();
-			return json({ result: (await host.call(id, body.operation, body.input)) ?? null });
+			const result = await withHost(hostId, () => host.call(id, body.operation as string, body.input));
+			return json({ result: result ?? null });
 		}),
 		convertDocument: (id: string, request: Request) => guarded(async () => json(await (await deps.getHost()).convertDocument(id, request))),
 		asset: (id: string, segments: string[]) => guarded(async () => {

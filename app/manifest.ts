@@ -14,8 +14,8 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		name: "LearnHarness",
-		short_name: "LearnHarness",
+		name: "openquiz",
+		short_name: "openquiz",
 		description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 		start_url: "/",
 		scope: "/",

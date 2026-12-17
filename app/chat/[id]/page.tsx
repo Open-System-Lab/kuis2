@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { Chat } from "@/components/chat";
 import { slotsConfigured } from "@/src/core";
-import { compactionInFlight, getChat, isTurnRunning, readSettingsRecord, turnFailure } from "@/src/server";
+import { compactionInFlight, getChat, hostIdFromCookieHeader, hostOwnsChat, isTurnRunning, readSettingsRecord, turnFailure } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,10 @@ export default async function ChatPage({
 	searchParams: Promise<{ prompt?: string }>;
 }) {
 	const [{ id }, { prompt }] = await Promise.all([params, searchParams]);
+	const hostId = hostIdFromCookieHeader((await headers()).get("cookie"));
+	if (!hostId) return notFound();
 	const chat = getChat(id);
-	if (!chat) notFound();
+	if (!chat || !hostOwnsChat(id, hostId)) notFound();
 	// The persistent setup CTA's seed (BYOK, owner 2026-09-22): slotsConfigured
 	// over the settings record, server-read — the same gate home/new read. The
 	// server's 503 stays the truth; this only decides whether the pill rides.

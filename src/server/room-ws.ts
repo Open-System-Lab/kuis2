@@ -6,7 +6,8 @@
  */
 import * as http from "node:http";
 import { createHash } from "node:crypto";
-import { getRoomByCode, sharedSnapshot } from "./rooms.ts";
+import { getRoomByCode, hostOwnsRoom, getGuest, sharedSnapshot } from "./rooms.ts";
+import { hostIdFromCookieHeader } from "./host-access.ts";
 import type { Socket } from "node:net";
 
 interface Conn { socket: Socket; code: string }
@@ -67,7 +68,12 @@ export function startRoomWs(): void {
 			const url = new URL(req.url ?? "/", "http://localhost");
 			if (url.pathname !== "/ws") { socket.write("HTTP/1.1 404 Not Found\r\n\r\n"); socket.destroy(); return; }
 			const code = (url.searchParams.get("code") ?? "").toUpperCase();
-			if (!code || !getRoomByCode(code)) { socket.write("HTTP/1.1 404 Not Found\r\n\r\n"); socket.destroy(); return; }
+			const room = getRoomByCode(code);
+			if (!code || !room) { socket.write("HTTP/1.1 404 Not Found\r\n\r\n"); socket.destroy(); return; }
+			const hostId = hostIdFromCookieHeader(typeof req.headers.cookie === "string" ? req.headers.cookie : null);
+			const guestId = url.searchParams.get("guestId") ?? "";
+			const allowed = hostId ? hostOwnsRoom(room, hostId) : (!!guestId && getGuest(room.code, guestId) !== null);
+			if (!allowed) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }
 			const key = req.headers["sec-websocket-key"];
 			if (typeof key !== "string") { socket.write("HTTP/1.1 400 Bad Request\r\n\r\n"); socket.destroy(); return; }
 			socket.write(

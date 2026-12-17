@@ -17,9 +17,11 @@
  * Extraction abort is idempotent by design (aborting with nothing in
  * flight is success — the blob is gone either way) -> 200.
  */
-import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn } from "@/src/server";
+import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn, hostOwnsChat, hostRequired, requestHostId, stores } from "@/src/server";
 
 export async function POST(req: Request) {
+	const hostId = requestHostId(req);
+	if (!hostId) return hostRequired();
 	let body: unknown;
 	try {
 		body = await req.json();
@@ -35,6 +37,8 @@ export async function POST(req: Request) {
 	}
 
 	if (kind === "job") {
+		const job = stores.jobStore.getJob(id);
+		if (!job || !hostOwnsChat(job.chatId, hostId)) return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
 		const outcome = abortJob(id);
 		if (!outcome.ok) {
 			const status = outcome.reason === "not_found" ? 404 : 409;
@@ -47,12 +51,14 @@ export async function POST(req: Request) {
 		return Response.json({ ok: true });
 	}
 	if (kind === "turn") {
+		if (!hostOwnsChat(id, hostId)) return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
 		const outcome = abortTurn(id);
 		if (!outcome.ok) return Response.json({ ok: false, reason: outcome.reason }, { status: 409 });
 		return Response.json({ ok: true });
 	}
 	// kind === "extraction": true cancellation; idempotent (nothing in
 	// flight is success — same dock outcome)
+	if (!hostOwnsChat(id, hostId)) return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
 	abortExtraction(id);
 	return Response.json({ ok: true });
 }

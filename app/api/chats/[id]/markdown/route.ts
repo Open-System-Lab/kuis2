@@ -11,7 +11,7 @@
  * engine; only this route opts into the learner record projection.
  */
 import { sessionMarkdown } from "@/src/core";
-import { getChat } from "@/src/server";
+import { getChat, ownChat } from "@/src/server";
 
 /** Filename-safe title (own module scope on purpose: tiny + pure). */
 function slugify(title: string): string {
@@ -23,8 +23,10 @@ function slugify(title: string): string {
 	return slug.length > 0 ? slug : "session";
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
+	const gate = ownChat(req, id);
+	if (gate instanceof Response) return gate;
 	const record = getChat(id);
 	if (!record) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	const markdown = sessionMarkdown(record.messages, { title: record.title, anchors: false, learnerRecord: true, createdAt: record.createdAt });

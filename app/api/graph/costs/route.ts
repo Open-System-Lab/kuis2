@@ -10,10 +10,12 @@
  * Scope (user-decided): the graph pipeline ONLY — teaching turns and
  * sub-agent jobs have their own cost channels elsewhere.
  */
-import { graphCosts } from "@/src/server";
+import { graphCosts, hostChatIds, hostRequired, requestHostId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-	return Response.json(graphCosts());
+export async function GET(req: Request) {
+	const hostId = requestHostId(req);
+	if (!hostId) return hostRequired();
+	return Response.json(graphCosts(hostId === "breakglass" ? undefined : hostChatIds(hostId)));
 }

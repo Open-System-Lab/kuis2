@@ -2,6 +2,7 @@ import {
 	clampChatLevel,
 	effectiveSettings,
 	getChat,
+	ownChat,
 	parseSettingsBody,
 	stores,
 	validateChatSettings,
@@ -26,6 +27,8 @@ import type { ChatSettings } from "@/src/core";
  */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
+	const gate = ownChat(req, id);
+	if (gate instanceof Response) return gate;
 	if (!getChat(id)) return Response.json({ error: "Not found" }, { status: 404 });
 
 	const body = await req.json().catch(() => null);

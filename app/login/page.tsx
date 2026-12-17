@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
 	const router = useRouter();
+	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -17,7 +19,7 @@ export default function LoginPage() {
 			const res = await fetch("/api/auth/login", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ password }),
+				body: JSON.stringify({ email, password }),
 			});
 			if (!res.ok) {
 				const body = await res.json().catch(() => ({}));
@@ -33,15 +35,24 @@ export default function LoginPage() {
 	return (
 		<main className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
 			<form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
-				<h1 className="font-title text-2xl tracking-tight">kuis2 host</h1>
-				<p className="mt-1 text-sm text-muted-foreground">One shared host password. No accounts, no signup. Guests join with a room code.</p>
-				<label className="mt-5 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="password">Host password</label>
+				<h1 className="font-title text-2xl tracking-tight">openquiz host</h1>
+				<p className="mt-1 text-sm text-muted-foreground">Sign in to your host account. Guests join with a room code.</p>
+				<label className="mt-5 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email">Email</label>
+				<input
+					id="email"
+					type="email"
+					value={email}
+					onChange={(e) => setEmail(e.target.value)}
+					autoFocus
+					autoComplete="username"
+					className="lh-input mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2"
+				/>
+				<label className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="password">Password</label>
 				<input
 					id="password"
 					type="password"
 					value={password}
 					onChange={(e) => setPassword(e.target.value)}
-					autoFocus
 					autoComplete="current-password"
 					className="lh-input mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2"
 				/>
@@ -53,6 +64,10 @@ export default function LoginPage() {
 				>
 					{busy ? "Signing in…" : "Sign in"}
 				</button>
+				<p className="mt-4 text-sm text-muted-foreground">
+					No account? <Link href="/signup" className="text-foreground underline underline-offset-2">Create one</Link>
+				</p>
+				<p className="mt-3 text-xs text-muted-foreground">Admin break-glass: leave email blank and use the server host password.</p>
 			</form>
 		</main>
 	);

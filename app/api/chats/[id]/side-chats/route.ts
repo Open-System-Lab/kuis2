@@ -13,10 +13,12 @@
  * createSideChatService directly.
  */
 import { parseSideAskInput, SideChatInputError } from "@/src/core";
-import { sideChats } from "@/src/server";
+import { ownChat, sideChats } from "@/src/server";
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
+	const gate = ownChat(req, id);
+	if (gate instanceof Response) return gate;
 	const listed = sideChats.list(id);
 	if (!listed) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	return Response.json(listed);
@@ -24,6 +26,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
+	const gate = ownChat(request, id);
+	if (gate instanceof Response) return gate;
 	let input;
 	try {
 		input = parseSideAskInput(await request.json().catch(() => null));

@@ -1,10 +1,18 @@
-import { deleteSources, readOrganizationAction, sourceDirectory, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
+import { deleteSources, readOrganizationAction, sourceDirectory, SourceDeletionError, SourceOrganizationInputError, hostOwnsChat, hostRequired, requestHostId } from "@/src/server";
 import { emit } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-	try { return Response.json(sourceDirectory.read()); }
+export async function GET(req: Request) {
+	const hostId = requestHostId(req);
+	if (!hostId) return hostRequired();
+	try {
+		const dir = sourceDirectory.read();
+		const sources = dir.sources.filter((s) => s.kind !== "chat" || hostOwnsChat(s.id, hostId));
+		const allowed = new Set(sources.map((s) => s.id));
+		const placements = Object.fromEntries(Object.entries(dir.organization.placements).filter(([id]) => allowed.has(id)));
+		return Response.json({ ...dir, sources, organization: { ...dir.organization, placements } });
+	}
 	catch { return Response.json({ error: "Could not read source organization." }, { status: 500 }); }
 }
 

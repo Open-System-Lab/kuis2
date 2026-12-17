@@ -129,7 +129,7 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 			if (closed) return;
 			try {
 				const proto = window.location.protocol === "https:" ? "wss" : "ws";
-				const ws = new WebSocket(`${proto}://${window.location.host}/ws?code=${encodeURIComponent(code)}`);
+				const ws = new WebSocket(`${proto}://${window.location.host}/ws?code=${encodeURIComponent(code)}&guestId=${encodeURIComponent(identity.guestId)}`);
 				wsRef.current = ws;
 				ws.onopen = () => setWsStatus("live");
 				ws.onmessage = () => void fetchState();

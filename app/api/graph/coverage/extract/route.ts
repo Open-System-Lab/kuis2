@@ -15,11 +15,16 @@ import {
 	ExtractionStageUnavailableError,
 	formatExtractionError,
 	getChat,
+	hostOwnsChat,
+	hostRequired,
+	requestHostId,
 } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+	const hostId = requestHostId(request);
+	if (!hostId) return hostRequired();
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -33,6 +38,7 @@ export async function POST(request: Request) {
 	if (typeof chatId !== "string" || chatId === "") {
 		return Response.json({ error: "Body must be {chatId: string}" }, { status: 400 });
 	}
+	if (!hostOwnsChat(chatId, hostId)) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	const record = getChat(chatId);
 	if (!record) {
 		return Response.json({ error: "Unknown chat" }, { status: 404 });

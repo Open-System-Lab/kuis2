@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { apiRequestRefusal } from "./src/server/desktop-access.ts";
-import { hostAuthorized, hostPassword, isPublicPath } from "./src/server/room-auth.ts";
+import { hostAuthorized, isPublicPath } from "./src/server/room-auth.ts";
 
 /** Protects API methods, including SSE and spending/settings routes — plus
- * the kuis2 host gate: only the guest join surface is public. The one
- * streamed document route keeps its in-handler request policy (exempted
- * from this matcher, as before) to avoid Next's truncated Proxy body clone. */
+ * the openquiz host gate: only login/signup and the guest join surface are
+ * public. The one streamed document route keeps its in-handler request
+ * policy (exempted from this matcher, as before) to avoid Next's truncated
+ * Proxy body clone. */
 export function proxy(request: NextRequest) {
 	const refusal = apiRequestRefusal(request);
 	if (refusal) {
@@ -23,11 +24,6 @@ export function proxy(request: NextRequest) {
 		return NextResponse.next();
 	}
 	const isApi = pathname.startsWith("/api");
-	if (!hostPassword()) {
-		return isApi
-			? NextResponse.json({ error: "kuis2 host password is not configured" }, { status: 503, headers: { "Cache-Control": "no-store" } })
-			: new NextResponse("kuis2 host password is not configured", { status: 503 });
-	}
 	if (!hostAuthorized(request)) {
 		if (isApi) {
 			return NextResponse.json({ error: "Host login required" }, { status: 401, headers: { "Cache-Control": "no-store" } });

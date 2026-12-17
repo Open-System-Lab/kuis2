@@ -1,4 +1,4 @@
-import { isTurnRunning, listJobs } from "@/src/server";
+import { hostOwnsChat, hostRequired, isTurnRunning, listJobs, requestHostId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,8 @@ export const dynamic = "force-dynamic";
  * settle logic's idle check.
  */
 export async function GET(req: Request) {
+	const hostId = requestHostId(req);
+	if (!hostId) return hostRequired();
 	const chatId = new URL(req.url).searchParams.get("chatId");
 	if (!chatId) {
 		return Response.json({ error: "chatId query parameter is required" }, { status: 400 });
@@ -19,5 +21,6 @@ export async function GET(req: Request) {
 	if (!/^[A-Za-z0-9_-]+$/.test(chatId)) {
 		return Response.json({ error: "Invalid chatId" }, { status: 400 });
 	}
+	if (!hostOwnsChat(chatId, hostId)) return Response.json({ error: "Not found" }, { status: 404 });
 	return Response.json({ jobs: listJobs(chatId), turnInFlight: isTurnRunning(chatId) });
 }

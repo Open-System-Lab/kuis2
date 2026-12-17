@@ -27,7 +27,7 @@
 import { subscribe, type ServerEvent } from "../core/events.ts";
 
 /** One window's subscription as an SSE Response. */
-export function eventsResponse(): Response {
+export function eventsResponse(canSeeChat?: (chatId: string) => boolean): Response {
 	const encoder = new TextEncoder();
 	let teardown: (() => void) | undefined;
 	const stream = new ReadableStream<Uint8Array>({
@@ -59,6 +59,10 @@ export function eventsResponse(): Response {
 			// attach-then-replay law as ui-stream's subscribe()).
 			unsubscribe = subscribe((event: ServerEvent) => {
 				const { type, ...payload } = event;
+				if (canSeeChat) {
+					const chatId = (payload as { chatId?: unknown }).chatId;
+					if (typeof chatId === "string" && !canSeeChat(chatId)) return;
+				}
 				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
 			});
 			heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);

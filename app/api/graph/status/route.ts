@@ -7,12 +7,16 @@
  * per-chunk jobs, owner 2026-09-28). Titles joined from the chat store;
  * a missing chat record still reports the run.
  */
-import { chatStore, extractionStatuses } from "@/src/server";
+import { chatStore, extractionStatuses, hostOwnsChat, hostRequired, requestHostId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-	const runs = extractionStatuses().map((run) => ({
+export async function GET(req: Request) {
+	const hostId = requestHostId(req);
+	if (!hostId) return hostRequired();
+	const runs = extractionStatuses()
+		.filter((run) => hostId === "breakglass" || hostOwnsChat(run.chatId, hostId))
+		.map((run) => ({
 		// Unique row id (the registry job key: source id, or "src#i" for
 		// chunk jobs) — one source's rows share chatId, and React keys on
 		// it would collide. chatId stays the SOURCE id: reveal/cost

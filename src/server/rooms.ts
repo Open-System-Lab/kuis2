@@ -14,6 +14,7 @@ import { pendingQuestionOf, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { parseQuestionInput } from "../core/tool-parts.ts";
 import { dismissedAnswer, questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
+import { hashPassword, verifyPassword } from "./room-auth.ts";
 
 export type RoomKind = "quiz" | "ask" | "explain";
 export interface RoomOption { letter: string; label: string; value: string }
@@ -63,6 +64,21 @@ export function roomDb(): DatabaseSync {
 		CREATE TABLE IF NOT EXISTS rooms (
 			code TEXT PRIMARY KEY,
 			chat_id TEXT NOT NULL UNIQUE,
+			host_id TEXT,
+			created_at INTEGER NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS hosts (
+			id TEXT PRIMARY KEY,
+			email TEXT NOT NULL UNIQUE,
+			password_hash TEXT NOT NULL,
+			display_name TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			status TEXT NOT NULL DEFAULT 'active'
+		);
+		CREATE TABLE IF NOT EXISTS chats (
+			chat_id TEXT PRIMARY KEY,
+			host_id TEXT NOT NULL,
+			kind TEXT NOT NULL DEFAULT 'teaching',
 			created_at INTEGER NOT NULL
 		);
 		CREATE TABLE IF NOT EXISTS guests (
@@ -101,7 +117,136 @@ export function roomDb(): DatabaseSync {
 	`);
 	dbSingleton = db;
 	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE rooms ADD COLUMN host_id TEXT"); } catch { /* already present */ }
+	// Legacy rooms/chats predate accounts: attribute them to the break-glass
+	// admin so the operator can still open them; new hosts only see their own.
+	db.exec("UPDATE rooms SET host_id = 'breakglass' WHERE host_id IS NULL");
+	db.exec("INSERT OR IGNORE INTO chats (chat_id, host_id, kind, created_at) SELECT chat_id, COALESCE(host_id, 'breakglass'), 'teaching', created_at FROM rooms");
+	// Existing chat files without a room also belong to the admin until an
+	// account claims them; scan once at boot so break-glass keeps them.
+	try {
+		for (const f of fs.readdirSync(/* turbopackIgnore: true */ PATHS.chats)) {
+			if (!f.endsWith(".json")) continue;
+			const id = f.slice(0, -5);
+			if (!/^[A-Za-z0-9_-]+$/.test(id)) continue;
+			const rec = readChatRecord(id);
+			const kind = rec?.kind === "practice" ? "practice" : "teaching";
+			db.prepare("INSERT OR IGNORE INTO chats (chat_id, host_id, kind, created_at) VALUES (?, 'breakglass', ?, ?)")
+				.run(id, kind, Date.now());
+		}
+	} catch { /* no chats dir yet */ }
+	seedBreakglassHost(db);
 	return db;
+}
+
+export interface HostRow {
+	id: string;
+	email: string;
+	password_hash: string;
+	display_name: string;
+	created_at: number;
+	status: string;
+}
+
+export interface HostView { id: string; email: string; displayName: string; createdAt: number; status: string }
+
+function rowToHost(r: Record<string, unknown>): HostRow {
+	return {
+		id: String(r.id), email: String(r.email), password_hash: String(r.password_hash),
+		display_name: String(r.display_name), created_at: Number(r.created_at), status: String(r.status),
+	};
+}
+function hostView(h: HostRow): HostView {
+	return { id: h.id, email: h.email, displayName: h.display_name, createdAt: h.created_at, status: h.status };
+}
+
+export function normalizeEmail(raw: unknown): string | null {
+	if (typeof raw !== "string") return null;
+	const email = raw.trim().toLowerCase();
+	if (email.length < 3 || email.length > 254) return null;
+	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+function seedBreakglassHost(db: DatabaseSync): void {
+	const pw = process.env.KUIS2_HOST_PASSWORD;
+	if (typeof pw !== "string" || pw.length < 8) return;
+	try {
+		const existing = db.prepare("SELECT * FROM hosts WHERE id = 'breakglass'").get() as Record<string, unknown> | undefined;
+		if (existing) {
+			const row = rowToHost(existing);
+			if (!verifyPassword(pw, row.password_hash)) {
+				db.prepare("UPDATE hosts SET password_hash = ? WHERE id = 'breakglass'").run(hashPassword(pw));
+			}
+			return;
+		}
+		let email = normalizeEmail(process.env.KUIS2_HOST_EMAIL) ?? "admin@openquiz.local";
+		if (db.prepare("SELECT 1 FROM hosts WHERE email = ?").get(email)) email = "breakglass@openquiz.local";
+		db.prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status) VALUES (?, ?, ?, ?, ?, 'active')")
+			.run("breakglass", email, hashPassword(pw), "Admin", Date.now());
+	} catch (err) {
+		console.error("[openquiz] break-glass seed failed:", err instanceof Error ? err.message : err);
+	}
+}
+
+export function hostById(id: string): HostView | null {
+	const r = roomDb().prepare("SELECT * FROM hosts WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+	return r ? hostView(rowToHost(r)) : null;
+}
+
+export function hostByEmail(rawEmail: unknown): HostRow | null {
+	const email = normalizeEmail(rawEmail);
+	if (!email) return null;
+	const r = roomDb().prepare("SELECT * FROM hosts WHERE email = ?").get(email) as Record<string, unknown> | undefined;
+	return r ? rowToHost(r) : null;
+}
+
+export function createHost(input: { email: string; passwordHash: string; displayName?: string }):
+	| { ok: true; host: HostView }
+	| { ok: false; status: number; error: string } {
+	const email = normalizeEmail(input.email);
+	if (!email) return { ok: false, status: 400, error: "Enter a valid email address" };
+	const displayName = (input.displayName?.trim() || email.split("@")[0] || "Host").slice(0, 80);
+	const id = `host_${randomBytes(8).toString("hex")}`;
+	try {
+		roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status) VALUES (?, ?, ?, ?, ?, 'active')")
+			.run(id, email, input.passwordHash, displayName, Date.now());
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		if (/UNIQUE/i.test(msg)) return { ok: false, status: 409, error: "An account with this email already exists" };
+		return { ok: false, status: 500, error: "Could not create account" };
+	}
+	const host = hostById(id)!;
+	return { ok: true, host };
+}
+
+export interface ChatOwner { hostId: string; kind: "teaching" | "practice" }
+
+export function chatOwnership(chatId: string): ChatOwner | null {
+	const r = roomDb().prepare("SELECT host_id, kind FROM chats WHERE chat_id = ?").get(chatId) as Record<string, unknown> | undefined;
+	return r ? { hostId: String(r.host_id), kind: r.kind === "practice" ? "practice" : "teaching" } : null;
+}
+
+export function setChatOwner(chatId: string, hostId: string, kind: "teaching" | "practice"): boolean {
+	const existing = chatOwnership(chatId);
+	if (existing) return existing.hostId === hostId;
+	roomDb().prepare("INSERT OR IGNORE INTO chats (chat_id, host_id, kind, created_at) VALUES (?, ?, ?, ?)").run(chatId, hostId, kind, Date.now());
+	return chatOwnership(chatId)?.hostId === hostId;
+}
+
+export function hostOwnsChat(chatId: string, hostId: string): boolean {
+	const owner = chatOwnership(chatId);
+	if (owner) return owner.hostId === hostId;
+	// Pre-mapping legacy chat with no room: admin only.
+	return hostId === "breakglass" && readChatRecord(chatId) !== null;
+}
+
+export function hostChatIds(hostId: string): Set<string> {
+	const rows = roomDb().prepare("SELECT chat_id FROM chats WHERE host_id = ?").all(hostId) as { chat_id?: unknown }[];
+	return new Set(rows.map((r) => String(r.chat_id)));
+}
+
+export function hostOwnsRoom(room: Room | null, hostId: string): boolean {
+	return !!room && room.hostId === hostId;
 }
 
 /** Test hook: drop the cached connection so a new KUIS2_DB_PATH is honoured. */
@@ -134,10 +279,10 @@ function newCode(): string {
 	}
 }
 
-export interface Room { code: string; chatId: string; createdAt: number }
+export interface Room { code: string; chatId: string; hostId: string | null; createdAt: number }
 
 function rowToRoom(r: Record<string, unknown>): Room {
-	return { code: String(r.code), chatId: String(r.chat_id), createdAt: Number(r.created_at) };
+	return { code: String(r.code), chatId: String(r.chat_id), hostId: r.host_id === null || r.host_id === undefined ? null : String(r.host_id), createdAt: Number(r.created_at) };
 }
 
 export function getRoomByCode(code: string): Room | null {
@@ -150,12 +295,27 @@ export function getRoomByChat(chatId: string): Room | null {
 	return r ? rowToRoom(r) : null;
 }
 
-export function createRoom(chatId: string): { ok: true; room: Room } | { ok: false; status: number; error: string } {
-	if (!readChatRecord(chatId)) return { ok: false, status: 404, error: "Unknown session" };
+export function createRoom(chatId: string, hostId = "breakglass"): { ok: true; room: Room } | { ok: false; status: number; error: string } {
+	const rec = readChatRecord(chatId);
+	if (!rec) return { ok: false, status: 404, error: "Unknown session" };
+	const ownership = chatOwnership(chatId);
+	if (ownership && ownership.hostId !== hostId) return { ok: false, status: 403, error: "Not your session" };
+	if (!ownership) {
+		if (!setChatOwner(chatId, hostId, rec.kind === "practice" ? "practice" : "teaching")) {
+			return { ok: false, status: 403, error: "Not your session" };
+		}
+	}
 	const existing = getRoomByChat(chatId);
-	if (existing) return { ok: true, room: existing };
-	const room: Room = { code: newCode(), chatId, createdAt: Date.now() };
-	roomDb().prepare("INSERT INTO rooms (code, chat_id, created_at) VALUES (?, ?, ?)").run(room.code, room.chatId, room.createdAt);
+	if (existing) {
+		if (existing.hostId && existing.hostId !== hostId) return { ok: false, status: 403, error: "Not your session" };
+		if (!existing.hostId) {
+			roomDb().prepare("UPDATE rooms SET host_id = ? WHERE code = ?").run(hostId, existing.code);
+			return { ok: true, room: { ...existing, hostId } };
+		}
+		return { ok: true, room: existing };
+	}
+	const room: Room = { code: newCode(), chatId, hostId, createdAt: Date.now() };
+	roomDb().prepare("INSERT INTO rooms (code, chat_id, host_id, created_at) VALUES (?, ?, ?, ?)").run(room.code, room.chatId, room.hostId, room.createdAt);
 	return { ok: true, room };
 }
 

@@ -31,9 +31,10 @@ export function graphView(): GraphSnapshot {
  *  (notes-front-door runs), and the naming ledger (graph-global runs);
  *  dollars are inferred by the pure core fold (core/cost-summary.ts +
  *  prices.ts) — nothing here stores or caches money. */
-export function graphCosts(): GraphCostSummary {
+export function graphCosts(onlyChatIds?: ReadonlySet<string>): GraphCostSummary {
 	const chats = stores.chatStore
 		.listChats()
+		.filter((summary) => !onlyChatIds || onlyChatIds.has(summary.id))
 		.flatMap((summary) => {
 			const record = stores.chatStore.getChat(summary.id);
 			return record?.extractions?.length

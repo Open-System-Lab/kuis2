@@ -12,13 +12,17 @@ import type { ActivityFeed } from "../components/activity-dock.tsx";
 const directory = mkdtempSync(join(tmpdir(), "lh-activity-destinations-"));
 process.env.LH_DATA_DIR = join(directory, "data");
 process.env.LH_AUTH_FILE = join(directory, "auth.json");
+process.env.KUIS2_HOST_PASSWORD = "test-host-password";
 process.env.HOME = join(directory, "home");
 process.env.PI_CODING_AGENT_DIR = join(directory, "pi");
 mkdirSync(process.env.HOME, { recursive: true });
 writeFileSync(process.env.LH_AUTH_FILE, "{}");
 after(() => rmSync(directory, { recursive: true, force: true }));
 
-const { GET } = await import("../app/api/activity/route.ts");
+const { GET: routeGET } = await import("../app/api/activity/route.ts");
+const { makeHostCookieValue } = await import("../src/server/room-auth.ts");
+const cookie = `kuis2_host=${encodeURIComponent(makeHostCookieValue("breakglass"))}`;
+const GET = () => routeGET(new Request("http://localhost/api/activity", { headers: { cookie } }));
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
 const { ActivitySection } = await import("../components/activity-dock.tsx");

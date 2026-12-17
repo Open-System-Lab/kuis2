@@ -3,12 +3,14 @@
  * after reload); PATCH changes window visibility. Closing never deletes it.
  */
 import { parseSideOpenInput, SideChatInputError } from "@/src/core";
-import { sideChats } from "@/src/server";
+import { ownChat, sideChats } from "@/src/server";
 
 type Ctx = { params: Promise<{ id: string; threadId: string }> };
 
 export async function PATCH(request: Request, ctx: Ctx): Promise<Response> {
 	const { id, threadId } = await ctx.params;
+	const gate = ownChat(request, id);
+	if (gate instanceof Response) return gate;
 	let open: boolean;
 	try {
 		open = parseSideOpenInput(await request.json().catch(() => null));
@@ -22,7 +24,9 @@ export async function PATCH(request: Request, ctx: Ctx): Promise<Response> {
 	return Response.json({ thread: result });
 }
 
-export async function GET(_req: Request, ctx: Ctx): Promise<Response> {
+export async function GET(req: Request, ctx: Ctx): Promise<Response> {
 	const { id, threadId } = await ctx.params;
+	const gate = ownChat(req, id);
+	if (gate instanceof Response) return gate;
 	return sideChats.watch(id, threadId);
 }

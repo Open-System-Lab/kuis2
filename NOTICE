@@ -1,0 +1,21 @@
+openquiz
+=======
+
+This project is a fork of LearnHarness, licensed under the GNU Affero General
+Public License v3.0 (see LICENSE).
+
+Upstream: https://github.com/amosblomqvist/learnharness
+
+Modifications in this fork:
+- Renamed the user-visible product to openquiz; upstream copyright and AGPL
+  licence notices remain intact.
+- Added a host/guest live-room layer: rooms with 6-character join codes,
+  guest answers in a separate SQLite room database, question reveal/skip,
+  distribution and confidence summaries, and live WebSocket updates.
+- Added multi-host accounts (email + argon2id password, signed host-id session
+  cookies, per-host chat/room ownership) on one deployment with shared model
+  settings and credentials.
+- Added a vendored scratchblocks renderer plugin for ```scratch fences.
+
+All changes are distributed under the same AGPL-3.0-only licence as the
+upstream work.

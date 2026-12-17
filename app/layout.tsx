@@ -18,12 +18,12 @@ const ui = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
 
 export const metadata: Metadata = {
-	title: "Learning Harness",
+	title: "openquiz",
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 	// PWA install bits the app/manifest.ts route can't express. theme-color
 	// already rides in viewport below (#141414 dark / #fafafa light).
-	applicationName: "LearnHarness",
-	appleWebApp: { capable: true, title: "LearnHarness", statusBarStyle: "black-translucent" },
+	applicationName: "openquiz",
+	appleWebApp: { capable: true, title: "openquiz", statusBarStyle: "black-translucent" },
 	icons: { apple: "/icons/apple-touch-icon.png", icon: "/icons/icon-512.png" },
 	// Next already emits <meta name="mobile-web-app-capable"> from appleWebApp;
 	// the legacy apple-* spelling is still what iOS < 17 reads.

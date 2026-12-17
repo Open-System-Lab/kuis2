@@ -1,6 +1,8 @@
 import type { PluginGraphFileData, PluginLearningData } from "../core/plugins.ts";
 import type { ChatStore, GraphStore } from "../core/ports.ts";
 import { graphSnapshot } from "../core/graph.ts";
+import { currentHostId } from "./host-context.ts";
+import { hostOwnsChat } from "./rooms.ts";
 
 export interface PluginLearningDeps {
 	directory: string;
@@ -27,9 +29,16 @@ export function createPluginLearningData(deps: PluginLearningDeps): PluginLearni
 	};
 	return {
 		directory: deps.directory,
-		listSessions: () => deps.chatStore.listChats().map((s) => ({ ...s, busy: deps.isBusy(s.id), compacting: deps.isCompacting(s.id) })),
+		listSessions: () => {
+			const hostId = currentHostId();
+			return deps.chatStore.listChats()
+				.filter((s) => !hostId || hostOwnsChat(s.id, hostId))
+				.map((s) => ({ ...s, busy: deps.isBusy(s.id), compacting: deps.isCompacting(s.id) }));
+		},
 		getSession: (id) => {
 			if (typeof id !== "string" || !/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Invalid learning session id");
+			const hostId = currentHostId();
+			if (hostId && !hostOwnsChat(id, hostId)) return null;
 			return deps.chatStore.getChat(id);
 		},
 		graph: () => graphSnapshot({ chatStore: deps.chatStore, graphStore: deps.graphStore }),
