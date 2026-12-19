@@ -1,14 +1,16 @@
-openquiz
-=======
+OpenMastery
+==========
 
 This project is a fork of LearnHarness, licensed under the GNU Affero General
 Public License v3.0 (see LICENSE).
 
 Upstream: https://github.com/amosblomqvist/learnharness
 
+Live app: https://kuis2.fitrafep.com · Source: https://github.com/Open-System-Lab/kuis2
+
 Modifications in this fork:
-- Renamed the user-visible product to openquiz; upstream copyright and AGPL
-  licence notices remain intact.
+- Renamed the user-visible product to OpenMastery (formerly openquiz);
+  upstream copyright and AGPL licence notices remain intact.
 - Added a host/guest live-room layer: rooms with 6-character join codes,
   guest answers in a separate SQLite room database, question reveal/skip,
   distribution and confidence summaries, and live WebSocket updates.

@@ -1,3 +1,28 @@
+<p align="center"><strong>OpenMastery — ruang kelas live yang dipandu AI.</strong></p>
+
+Host pastes a lesson brief; the AI probes what the room already knows, proposes an
+editable plan, pushes questions to guests' phones (join by 6-character code, no
+account), shows the host live answer distribution with names, and after reveal
+explains the answer the room chose. Guests answer A–D plus a 0–100 confidence
+and optional reasoning; Scratch blocks render in the chat. Two modes: **Ruang
+kelas live** (teach) and **Belajar mandiri** (practice). EN + ID.
+
+Fork of [LearnHarness](https://github.com/amosblomqvist/learnharness) under
+AGPL-3.0 (see `LICENSE`, `NOTICE`). Live: https://kuis2.fitrafep.com ·
+Source: https://github.com/Open-System-Lab/kuis2
+
+Run (Docker, one container + volume):
+```bash
+docker compose -f compose-kuis2.yaml up -d --build
+```
+Required env vars (see `compose-kuis2.yaml`): model provider credentials and
+`LH_ALLOWED_HOSTS`. No secrets are committed.
+Data lives in the `kuis2-data` volume (`/data`: `rooms.db`, `auth.json`, chats).
+
+---
+
+## Upstream LearnHarness README
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lh_banner_dark.png">
