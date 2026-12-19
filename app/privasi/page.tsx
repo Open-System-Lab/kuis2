@@ -11,7 +11,7 @@ export default function PrivasiPage() {
 				<p className="text-muted-foreground">Terakhir diperbarui: 19 Desember 2026</p>
 
 				<p>
-					<strong>Pengelola data.</strong> OpenMastery dikelola oleh [nama lengkap], [kota], Indonesia. Untuk semua
+					<strong>Pengelola data.</strong> OpenMastery dikelola secara mandiri di Indonesia. Untuk semua
 					pertanyaan atau permintaan terkait data, hubungi me@fitrafep.com.
 				</p>
 
