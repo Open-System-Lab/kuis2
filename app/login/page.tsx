@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LegalFooter } from "@/components/legal-footer";
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -33,7 +34,7 @@ export default function LoginPage() {
 		}
 	};
 	return (
-		<main className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
+		<main className="flex min-h-dvh flex-col items-center justify-center bg-background p-6 text-foreground">
 			<form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
 				<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Sign in to your host account. Guests join with a room code.</p>
@@ -69,6 +70,7 @@ export default function LoginPage() {
 				</p>
 				<p className="mt-3 text-xs text-muted-foreground">Admin break-glass: leave email blank and use the server host password.</p>
 			</form>
+			<LegalFooter />
 		</main>
 	);
 }

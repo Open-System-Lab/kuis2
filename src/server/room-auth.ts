@@ -101,6 +101,7 @@ export function hostAuthorized(req: Request): boolean {
 /** Public paths: login/signup, the login/signup endpoints, guest join/room/answer. */
 export function isPublicPath(pathname: string): boolean {
 	if (pathname === "/login" || pathname === "/signup" || pathname === "/join" || pathname.startsWith("/join/")) return true;
+	if (pathname === "/privasi" || pathname === "/ketentuan" || pathname === "/source") return true;
 	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true;
 	if (pathname === "/api/room/join" || pathname === "/api/room/guest" || pathname === "/api/room/answer") return true;
 	return false;

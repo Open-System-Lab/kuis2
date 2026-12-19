@@ -9,6 +9,10 @@ ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . ./
+# AGPL-3.0 source offer for /source: git archive HEAD (needs .git in context).
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+ && git config --global --add safe.directory /app \
+ && sh scripts/build-source-tarball.sh /app/source.tar.gz
 RUN npm run plugins:setup && npm run build && node scripts/build-server.mjs
 
 FROM node:26-bookworm-slim AS runtime
@@ -25,6 +29,7 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/source.tar.gz ./source.tar.gz
 RUN mkdir -p /data && chown -R node:node /data
 USER node
 VOLUME /data

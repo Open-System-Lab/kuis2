@@ -1,4 +1,5 @@
-.git
+# .git stays in the build context: the build stage runs `git archive HEAD` for
+# the /source tarball (AGPL source offer). It never reaches the runtime image.
 .next
 node_modules
 **.log

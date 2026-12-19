@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LegalFooter } from "@/components/legal-footer";
 
 export default function SignupPage() {
 	const router = useRouter();
@@ -35,7 +36,7 @@ export default function SignupPage() {
 	};
 	const canSubmit = !!email.trim() && password.length >= 8 && password === confirmPassword;
 	return (
-		<main className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
+		<main className="flex min-h-dvh flex-col items-center justify-center bg-background p-6 text-foreground">
 			<form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
 				<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Create a host account for this deployment.</p>
@@ -90,6 +91,7 @@ export default function SignupPage() {
 					Already have an account? <Link href="/login" className="text-foreground underline underline-offset-2">Sign in</Link>
 				</p>
 			</form>
+			<LegalFooter />
 		</main>
 	);
 }

@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { LegalFooter } from "@/components/legal-footer";
+
+export const metadata: Metadata = { title: "Privasi — OpenMastery" };
+
+export default function PrivasiPage() {
+	return (
+		<main className="mx-auto min-h-dvh max-w-2xl bg-background px-6 py-10 text-foreground">
+			<article className="space-y-3 text-sm leading-relaxed">
+				<h1 className="font-title text-3xl tracking-tight">Privasi</h1>
+				<p className="text-muted-foreground">Terakhir diperbarui: 19 Desember 2026</p>
+
+				<p>
+					<strong>Pengelola data.</strong> OpenMastery dikelola oleh [nama lengkap], [kota], Indonesia. Untuk semua
+					pertanyaan atau permintaan terkait data, hubungi me@fitrafep.com.
+				</p>
+
+				<h2 className="pt-2 text-base font-semibold">Data yang kami simpan</h2>
+				<ul className="list-disc space-y-1 pl-5">
+					<li>
+						Akun guru: email, kata sandi (disimpan sebagai hash), dan riwayat pelajaran — pertanyaan serta penjelasan
+						yang tersimpan di akun Anda.
+					</li>
+					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan yang diketik siswa.</li>
+					<li>Pembayaran: belum ada pembayaran.</li>
+				</ul>
+
+				<h2 className="pt-2 text-base font-semibold">Cara data dipakai</h2>
+				<ul className="list-disc space-y-1 pl-5">
+					<li>
+						Menjalankan sesi: nama panggilan, jawaban, dan catatan siswa dikirim ke penyedia model AI untuk diproses
+						saat sesi berjalan.
+					</li>
+					<li>Data tidak dijual dan tidak dipakai untuk iklan.</li>
+					<li>Data ruang tidak dibagikan ke layanan penyimpanan pihak ketiga.</li>
+				</ul>
+
+				<h2 className="pt-2 text-base font-semibold">Berapa lama disimpan</h2>
+				<ul className="list-disc space-y-1 pl-5">
+					<li>Data jawaban siswa: dihapus setelah tidak diperlukan untuk sesi.</li>
+					<li>Riwayat pelajaran guru: disimpan selama akun aktif.</li>
+					<li>Akun: disimpan sampai Anda menghapusnya.</li>
+				</ul>
+
+				<h2 className="pt-2 text-base font-semibold">Hak Anda</h2>
+				<p>
+					Anda berhak meminta salinan, koreksi, atau penghapusan akun dan data Anda. Kirim permintaan ke
+					me@fitrafep.com; kami menjawab dalam 7 hari kerja.
+				</p>
+
+				<h2 className="pt-2 text-base font-semibold">Siswa di bawah umur</h2>
+				<p>
+					Siswa tidak membuat akun. Guru yang menjalankan ruang memastikan siswa hanya memasukkan nama panggilan, bukan
+					nama lengkap.
+				</p>
+
+				<h2 className="pt-2 text-base font-semibold">Perubahan</h2>
+				<p>Perubahan halaman ini diumumkan di halaman ini beserta tanggal pembaruan.</p>
+			</article>
+			<LegalFooter />
+		</main>
+	);
+}
