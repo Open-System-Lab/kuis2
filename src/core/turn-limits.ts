@@ -76,20 +76,14 @@ export function turnLimitError(usage: TurnQuota): string {
 		: `Session free limit reached (${usage.session.used}/${usage.session.limit} turns). Start a new session to continue.`;
 }
 
-/** ONE turn = ONE user-visible assistant reply: a persisted assistant message with text. */
+/** ONE turn = ONE user-visible assistant reply: any persisted assistant
+ * message for the turn (text, tool-call card or question pose all render in
+ * the transcript). A turn that fails before any assistant output is not metered. */
 export function hasVisibleAssistantReply(messages: readonly { role?: unknown; content?: unknown }[]): boolean {
 	return messages.some((message) => {
 		if (message.role !== "assistant") return false;
 		const content = message.content;
 		if (typeof content === "string") return content.trim().length > 0;
-		if (!Array.isArray(content)) return false;
-		return content.some(
-			(part) =>
-				!!part &&
-				typeof part === "object" &&
-				(part as { type?: unknown }).type === "text" &&
-				typeof (part as { text?: unknown }).text === "string" &&
-				(part as { text: string }).text.trim().length > 0,
-		);
+		return Array.isArray(content) && content.length > 0;
 	});
 }

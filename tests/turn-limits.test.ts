@@ -67,8 +67,10 @@ test("usage + wall copy carry the config numbers (60/60, 20/20)", () => {
 test("one turn = one user-visible assistant reply", () => {
 	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: [{ type: "text", text: "Halo" }] }]), true);
 	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: "Halo" }]), true);
-	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: [{ type: "toolCall", id: "c1", name: "probe" }] }]), false);
-	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: [{ type: "text", text: "   " }] }]), false);
+	// A bare tool call / posed question renders as a card — still one reply.
+	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: [{ type: "toolCall", id: "c1", name: "probe" }] }]), true);
+	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: "   " }]), false);
+	assert.equal(hasVisibleAssistantReply([{ role: "assistant", content: [] }]), false);
 	assert.equal(hasVisibleAssistantReply([{ role: "user", content: [{ type: "text", text: "hi" }] }]), false);
 	assert.equal(hasVisibleAssistantReply([]), false);
 });
