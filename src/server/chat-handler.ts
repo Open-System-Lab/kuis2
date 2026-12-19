@@ -55,6 +55,9 @@ import { sideChats, type SideChatService } from "./side-chat.ts";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } from "./side-context-budget.ts";
 import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
+import { chatOwnership, getRoomByChat } from "./rooms.ts";
+import { recordTurn, turnUsageFor } from "./turn-limits.ts";
+import { hasVisibleAssistantReply, turnLimitError } from "../core/turn-limits.ts";
 import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "../core/native-messages.ts";
 import { samePluginQuestionOccurrence } from "../core/plugin-questions.ts";
 import { composeInstructions } from "../agent/teacher-agent.ts";
@@ -328,6 +331,24 @@ export async function handleChatInput(
 		const envelope = providerKeyMissingEnvelope(conversation.provider, ["strong"]);
 		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
 		return Response.json(envelope, { status: 503 });
+	}
+
+	// FREE-PLAN TURN GATE (one giliran = one user-visible assistant reply):
+	// every turn — host send, answer reaction, next, retry — and every
+	// wake/handoff/auto turn rides this same path. Refuse BEFORE compaction,
+	// beginTurn and the write-ahead persist, so a walled turn costs no model
+	// call and leaves no durable input behind.
+	const meterHostId = chatOwnership(chatId)?.hostId ?? getRoomByChat(chatId)?.hostId ?? "breakglass";
+	const meterAtAdmission = turnUsageFor(meterHostId, chatId);
+	if (meterAtAdmission.blocked) {
+		const envelope = {
+			code: "turn_limit",
+			error: turnLimitError(meterAtAdmission),
+			scope: meterAtAdmission.blocked,
+			usage: meterAtAdmission,
+		};
+		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
+		return Response.json(envelope, { status: 402 });
 	}
 
 	// THE COMPACTION GATE (owner round 14, 2026-10-05 — the structural
@@ -882,6 +903,8 @@ export async function handleChatInput(
 				// merely because a local/provider refusal settled the running turn.
 				const admittedMessages = turnMessages.filter((message) => !tentativeSideIds.has((message as LhMessage).id) || admittedSideIds.has((message as LhMessage).id));
 				const stamped = persistTurn(stores.chatStore, chatId, persistBaseCount, admittedMessages, isAborted);
+				// One user-visible assistant reply = one giliran (counts handoff/auto turns too).
+				if (hasVisibleAssistantReply(stamped)) recordTurn(meterHostId, chatId);
 				noteSteersDurable(chatId, stores.chatStore.getChat(chatId)?.messages ?? stamped);
 				// usage log append (idempotent per turn id) — the stats bar
 				// refolds this on the client after the turn settles. The

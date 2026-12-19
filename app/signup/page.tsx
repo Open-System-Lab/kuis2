@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LegalFooter } from "@/components/legal-footer";
+import { FREE_PLAN_COPY } from "@/src/core/turn-limits";
 
 export default function SignupPage() {
 	const router = useRouter();
@@ -40,6 +41,7 @@ export default function SignupPage() {
 			<form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
 				<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Create a host account for this deployment.</p>
+				<p className="mt-3 text-sm text-muted-foreground">{FREE_PLAN_COPY}</p>
 				<label className="mt-5 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email">Email</label>
 				<input
 					id="email"

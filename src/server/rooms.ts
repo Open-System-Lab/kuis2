@@ -113,6 +113,14 @@ export function roomDb(): DatabaseSync {
 			created_at INTEGER NOT NULL,
 			PRIMARY KEY (question_id, signature)
 		);
+		CREATE TABLE IF NOT EXISTS turn_meter (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			host_id TEXT NOT NULL,
+			chat_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS turn_meter_host ON turn_meter (host_id, created_at);
+		CREATE INDEX IF NOT EXISTS turn_meter_chat ON turn_meter (chat_id);
 	`);
 	dbSingleton = db;
 	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }

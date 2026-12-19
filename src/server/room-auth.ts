@@ -103,6 +103,7 @@ export function isPublicPath(pathname: string): boolean {
 	if (pathname === "/login" || pathname === "/signup" || pathname === "/join" || pathname.startsWith("/join/")) return true;
 	if (pathname === "/privasi" || pathname === "/ketentuan" || pathname === "/source") return true;
 	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true;
+	if (pathname === "/api/limits") return true;
 	if (pathname === "/api/room/join" || pathname === "/api/room/guest" || pathname === "/api/room/answer") return true;
 	return false;
 }

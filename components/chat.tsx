@@ -12,6 +12,7 @@ import { findSurfaceBoundary } from "./plugin-surface-targets";
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
+import { turnWallCopy, type TurnWallCopy, type TurnQuota } from "@/src/core/turn-limits";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
 import { Hint } from "@/components/ui/hint";
@@ -216,6 +217,16 @@ export function parseProviderKeyRefusal(message: string | undefined): boolean {
 	}
 }
 
+/** The FREE-PLAN TURN WALL refusal envelope (`402 {code:"turn_limit"}`). */
+export function parseTurnLimitRefusal(message: string | undefined): boolean {
+	if (!message) return false;
+	try {
+		return (JSON.parse(message) as { code?: unknown }).code === "turn_limit";
+	} catch {
+		return false;
+	}
+}
+
 /** Retry sends no composer text. Its refusal must not resurrect the draft
  * from an earlier, already-durable text send over today's unsent composer.
  * Retire that fallback synchronously, never when the async Retry settles:
@@ -255,6 +266,16 @@ export function PendingTurnIndicator({ evaluating }: { evaluating: boolean }) {
 			<BrailleSpinner label={evaluating ? "Evaluating" : "Thinking"} />
 			<Shimmer duration={1}>{evaluating ? "EVALUATING…" : "THINKING…"}</Shimmer>
 		</span>
+	);
+}
+
+/** In-room upgrade wall: copy + counters from the single turn-limits config. */
+export function TurnWall({ copy }: { copy: TurnWallCopy }) {
+	return (
+		<div data-testid="turn-wall" role="status" className="flex flex-col gap-1 px-4 py-3 text-sm">
+			<p className="font-medium text-foreground">{copy.title}</p>
+			<p className="text-muted-foreground">{copy.body}</p>
+		</div>
 	);
 }
 
@@ -597,6 +618,18 @@ export function Chat({
 	const activeProblemOccurrence = activeProblemOccurrenceOf(nativeMessages);
 	const activeProblemRef = useRef(activeProblem);
 	activeProblemRef.current = activeProblem;
+
+	// FREE-PLAN TURN WALL: this room's usage from the same config the server
+	// gate reads. Refetched at mount, when a turn settles, and after an error.
+	const [turnUsage, setTurnUsage] = useState<TurnQuota | null>(null);
+	const refreshTurnUsage = useCallback(() => {
+		void fetch(`/api/limits?chatId=${encodeURIComponent(chatId)}`, { cache: "no-store" })
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data: { usage?: TurnQuota } | null) => { if (data?.usage) setTurnUsage(data.usage); })
+			.catch(() => {});
+	}, [chatId]);
+	useEffect(() => { refreshTurnUsage(); }, [refreshTurnUsage, status, error]);
+	const turnWall = turnUsage ? turnWallCopy(turnUsage) : null;
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
@@ -2049,7 +2082,7 @@ export function Chat({
 								<PendingTurnIndicator evaluating={evaluating} />
 							)}
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-							{error && (
+							{error && !parseTurnLimitRefusal(error.message) && (
 								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
 									<span>Something went wrong: {error.message}</span>
 									{retryable && (
@@ -2076,6 +2109,7 @@ export function Chat({
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
 					statsPortalHostRef={sessionFindScopeRef}
+					turnWall={turnWall && (pending || activeProblem) ? <TurnWall copy={turnWall} /> : undefined}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
@@ -2147,6 +2181,9 @@ export function Chat({
 						)
 					}
 					composer={
+						turnWall ? (
+							<TurnWall copy={turnWall} />
+						) : (
 						<ChatSessionComposer
 							// Stop aborts ANY in-flight turn (stream-reattach wave): the
 							// square renders while a reattached/wake turn runs too — the
@@ -2170,6 +2207,7 @@ export function Chat({
 							onNext={sendNext}
 							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
 						/>
+						)
 					}
 					onSubmitAnswer={(output) => {
 						if (!pending) return;
@@ -2448,6 +2486,7 @@ export function DockOverlay({
 	dictationCancel,
 	setupCta,
 	queuedSteers,
+	turnWall,
 }: {
 	viewReader?: SessionInputViewReader;
 	viewTargets?: SessionViewTargets;
@@ -2525,6 +2564,8 @@ export function DockOverlay({
 	/** The persistent setup CTA (BYOK, owner 2026-09-22): the same pill
 	 *  home and /chat/new carry, above the composer while slots are unset. */
 	setupCta?: React.ReactNode;
+	/** In-room upgrade wall shown while a question/problem dock owns the band. */
+	turnWall?: React.ReactNode;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const { isAtBottom, scrollToBottom, scrollRef } = useStickToBottomContext();
@@ -2942,6 +2983,7 @@ export function DockOverlay({
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
 					<div ref={bodyRef}>
 					{setupCta}
+					{turnWall && <div className="pointer-events-auto mb-2 rounded-2xl border bg-card shadow-lg">{turnWall}</div>}
 					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-2xl border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
 					{/* The queued-steer indicator (owner spec 2026-10-03): quiet
 					    one-liners above the shell - right-aligned to where its corner
