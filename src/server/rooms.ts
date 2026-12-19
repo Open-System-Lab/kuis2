@@ -48,6 +48,15 @@ interface ChatRecordLite { id: string; title?: string; messages?: LhMessage[]; k
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
+/** Room data (guests, answers, questions, reactions, transcript entries) is
+ *  kept for 24 h after the room's last activity (host turn or guest action).
+ *  KUIS2_RETENTION_HOURS overrides for tests/ops; default stays 24. */
+export const ROOM_RETENTION_HOURS = Number(process.env.KUIS2_RETENTION_HOURS) > 0 ? Number(process.env.KUIS2_RETENTION_HOURS) : 24;
+export function roomRetentionMs(): number { return ROOM_RETENTION_HOURS * 3600 * 1000; }
+function sweepLogPath(): string {
+	return process.env.KUIS2_SWEEP_LOG || path.join(PATHS.data, "sweep.log");
+}
+
 let dbSingleton: DatabaseSync | null = null;
 
 function dbPath(): string {
@@ -64,7 +73,8 @@ export function roomDb(): DatabaseSync {
 			code TEXT PRIMARY KEY,
 			chat_id TEXT NOT NULL UNIQUE,
 			host_id TEXT,
-			created_at INTEGER NOT NULL
+			created_at INTEGER NOT NULL,
+			last_activity_at INTEGER
 		);
 		CREATE TABLE IF NOT EXISTS hosts (
 			id TEXT PRIMARY KEY,
@@ -125,6 +135,15 @@ export function roomDb(): DatabaseSync {
 	dbSingleton = db;
 	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE rooms ADD COLUMN host_id TEXT"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE rooms ADD COLUMN last_activity_at INTEGER"); } catch { /* already present */ }
+	// Backfill from the newest room-scoped row; rooms older than retention go on
+	// the next sweep. New rooms and activity write the column directly.
+	db.exec(`UPDATE rooms SET last_activity_at = MAX(
+		created_at,
+		COALESCE((SELECT MAX(created_at) FROM guests WHERE guests.code = rooms.code), 0),
+		COALESCE((SELECT MAX(created_at) FROM questions WHERE questions.code = rooms.code), 0)
+	) WHERE last_activity_at IS NULL`);
+	db.exec("CREATE INDEX IF NOT EXISTS rooms_activity ON rooms (last_activity_at)");
 	// Legacy rooms/chats predate accounts: attribute them to the break-glass
 	// admin so the operator can still open them; new hosts only see their own.
 	db.exec("UPDATE rooms SET host_id = 'breakglass' WHERE host_id IS NULL");
@@ -301,8 +320,16 @@ export function createRoom(chatId: string, hostId = "breakglass"): { ok: true; r
 		return { ok: true, room: existing };
 	}
 	const room: Room = { code: newCode(), chatId, hostId, createdAt: Date.now() };
-	roomDb().prepare("INSERT INTO rooms (code, chat_id, host_id, created_at) VALUES (?, ?, ?, ?)").run(room.code, room.chatId, room.hostId, room.createdAt);
+	roomDb().prepare("INSERT INTO rooms (code, chat_id, host_id, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?)").run(room.code, room.chatId, room.hostId, room.createdAt, room.createdAt);
 	return { ok: true, room };
+}
+
+/** Bump a room's retention clock (host turn, guest join, guest answer, reveal). */
+export function touchRoomActivity(code: string, at = Date.now()): void {
+	roomDb().prepare("UPDATE rooms SET last_activity_at = ? WHERE code = ?").run(at, code.toUpperCase());
+}
+export function touchRoomActivityByChat(chatId: string, at = Date.now()): void {
+	roomDb().prepare("UPDATE rooms SET last_activity_at = ? WHERE chat_id = ?").run(at, chatId);
 }
 
 export function joinUrlFor(code: string): string {
@@ -317,6 +344,7 @@ export function joinGuest(code: string, rawName: unknown): { ok: true; guestId: 
 	if (!name) return { ok: false, status: 400, error: "Name is required" };
 	const id = `g_${randomBytes(6).toString("hex")}`;
 	roomDb().prepare("INSERT INTO guests (id, code, name, created_at) VALUES (?, ?, ?, ?)").run(id, room.code, name, Date.now());
+	touchRoomActivity(room.code);
 	return { ok: true, guestId: id, name };
 }
 
@@ -490,6 +518,7 @@ export function submitAnswer(code: string, guestId: string, questionId: number, 
 	// ROOM DB ONLY — the ll chat record is never written here.
 	roomDb().prepare("INSERT INTO answers (question_id, guest_id, letters, text, confidence, thinking, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
 		.run(questionId, guest.id, JSON.stringify(letters), text, confidence, thinking || null, Date.now());
+	touchRoomActivity(room.code);
 	return { ok: true, questionId };
 }
 
@@ -505,6 +534,7 @@ export function revealQuestion(code: string, questionId?: number):
 	if (q.revealed_at === null) {
 		roomDb().prepare("UPDATE questions SET revealed_at = ? WHERE id = ?").run(Date.now(), q.id);
 	}
+	touchRoomActivity(room.code);
 	return { ok: true, questionId: q.id };
 }
 
@@ -515,7 +545,19 @@ export function revealQuestion(code: string, questionId?: number):
 // writes only the room DB — this runs only on an explicit host action and
 // only when no host turn is in flight.
 
-export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], names: Map<string, string>): Record<string, unknown> {
+/**
+ * The learner-facing label for a guest INSIDE THE HOST CHAT RECORD. The ll
+ * chat is the host's long-lived transcript and is not room-scoped storage:
+ * it gets an anonymous ordinal ("Siswa 1") and no guest name or guest
+ * thinking. Names + thinking stay in rooms.db, which the 24 h sweep deletes.
+ * Once resolved, rejoin order in listGuests() is stable, so the label matches
+ * the pick summary for the whole room.
+ */
+export function guestLabels(code: string): Map<string, string> {
+	return new Map(listGuests(code).map((g, i) => [g.id, `Siswa ${i + 1}`]));
+}
+
+export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], labels: Map<string, string>): Record<string, unknown> {
 	const options = q.payload.options;
 	const now = new Date().toISOString();
 	const confs = answers.map((a) => a.confidence).filter((c): c is number => typeof c === "number");
@@ -524,15 +566,19 @@ export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], n
 	for (const o of options) counts.set(o.letter, 0);
 	for (const a of answers) for (const l of a.letters) if (counts.has(l)) counts.set(l, (counts.get(l) ?? 0) + 1);
 	let picked: string[] = [];
+	// The transcript entry is stamped with its room so the retention sweep can
+	// find and expire it without touching the host's own lesson history.
+	const roomId = q.code;
 	if (q.payload.mode === "text") {
 		const texts = answers.map((a) => a.text?.trim()).filter((t): t is string => !!t);
 		const textCounts = new Map<string, number>();
 		for (const t of texts) textCounts.set(t, (textCounts.get(t) ?? 0) + 1);
 		const topText = [...textCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
-		const summary = `Room answers: ${answers.map((a) => `${names.get(a.guest_id) ?? "Guest"}: ${a.text ?? a.thinking ?? "(no text)"}`).join("; ")}` + (meanConfidence !== undefined ? ` (mean confidence ${meanConfidence}%)` : "");
+		const summary = `Room answers (${answers.length} siswa): ${answers.map((a, i) => `${labels.get(a.guest_id) ?? `Siswa ${i + 1}`}: ${a.text ?? "(no text)"}`).join("; ")}` + (meanConfidence !== undefined ? ` (mean confidence ${meanConfidence}%)` : "");
 		return {
 			kind: q.payload.kind,
 			tool: q.payload.tool,
+			roomId,
 			questionText: q.payload.question,
 			dontKnow: false,
 			answers: [],
@@ -566,15 +612,16 @@ export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], n
 		? selected.length === correctIndices.length && selected.every((s) => correctIndices.includes(s.index))
 		: undefined;
 	const pickSummary = options.map((o) => {
-		const pickers = answers.filter((a) => a.letters.includes(o.letter)).map((a) => names.get(a.guest_id) ?? "Guest");
+		const pickers = answers.filter((a) => a.letters.includes(o.letter)).map((a) => labels.get(a.guest_id) ?? "Siswa");
 		return `${o.letter}: ${counts.get(o.letter) ?? 0}${pickers.length ? ` (${pickers.join(", ")})` : ""}`;
 	}).join(" · ");
-	const thinking = `Room answers (${answers.length} guest${answers.length === 1 ? "" : "s"}): ${pickSummary}.` +
-		(meanConfidence !== undefined ? ` Mean confidence ${meanConfidence}%.` : "") +
-		(answers.some((a) => a.thinking) ? ` Guest thinking: ${answers.filter((a) => a.thinking).map((a) => `${names.get(a.guest_id) ?? "Guest"} — "${a.thinking!.slice(0, 200)}"`).join("; ")}` : "");
+	// No guest names, no guest thinking: those live only in the room DB.
+	const thinking = `Room answers (${answers.length} siswa): ${pickSummary}.` +
+		(meanConfidence !== undefined ? ` Mean confidence ${meanConfidence}%.` : "");
 	return {
 		kind: q.payload.kind,
 		tool: q.payload.tool,
+		roomId,
 		questionText: q.payload.question,
 		options: options.map((o, i) => ({ index: i + 1, label: o.label })),
 		dontKnow: false,
@@ -612,6 +659,7 @@ async function submitQuestionResolution(room: Room, q: QuestionRow, answer: Reco
 			return { ok: false, status: res.status, error: message };
 		}
 		roomDb().prepare("UPDATE questions SET resolved_at = ? WHERE id = ?").run(Date.now(), q.id);
+		touchRoomActivity(room.code);
 		return { ok: true };
 	} catch (err) {
 		return { ok: false, status: 500, error: err instanceof Error ? err.message : "Could not resolve question" };
@@ -642,8 +690,8 @@ export async function hostRevealRoom(code: string, questionId?: number, force = 
 	let resolved = q.resolved_at !== null;
 	if (q.resolved_at === null) {
 		if (answers.length > 0) {
-			const names = new Map(listGuests(room.code).map((g) => [g.id, g.name]));
-			const agg = buildRoomAggregateAnswer(q, answers, names);
+			const labels = guestLabels(room.code);
+			const agg = buildRoomAggregateAnswer(q, answers, labels);
 			const r = await submitQuestionResolution(room, q, agg);
 			if (!r.ok) return { ok: false, status: r.status ?? 409, error: r.error ?? "Could not resolve question" };
 			resolution = r as unknown as Record<string, unknown>;
@@ -943,4 +991,94 @@ export function sharedSnapshot(code: string): Record<string, unknown> | null {
 		answered: q ? answersFor(q.id).length : 0,
 		guests,
 	};
+}
+
+// ─── 24 h retention sweep ──────────────────────────────────────────────────
+// Rooms are ephemeral: 24 h after the room's last activity (host turn or any
+// guest action) every room-scoped row goes — rooms, guests, answers,
+// questions, reactions — and the room's transcript entries inside the host
+// chat record are redacted to an expired stub. The host's own lesson history
+// (assistant text, questions, explanations) is NOT room-scoped and stays.
+// The sweep runs once at server start and then hourly; each run appends one
+// JSON line (timestamp + counts) to sweep.log. rooms.db is not backed up.
+
+export interface SweepResult {
+	timestamp: string;
+	cutoff: string;
+	retentionHours: number;
+	deleted: { rooms: number; guests: number; answers: number; questions: number; reactions: number; transcripts: number };
+}
+
+function redactTranscriptEntries(chatId: string, code: string, toolCallIds: Set<string>): number {
+	const file = chatFile(chatId);
+	if (!file) return 0;
+	let record: (ChatRecordLite & Record<string, unknown>) | null = null;
+	try { record = JSON.parse(fs.readFileSync(file, "utf8")) as ChatRecordLite & Record<string, unknown>; } catch { return 0; }
+	const messages = record?.messages;
+	if (!Array.isArray(messages)) return 0;
+	let redacted = 0;
+	for (const raw of messages) {
+		const m = raw as unknown as { role?: string; toolCallId?: unknown; details?: unknown };
+		if (m.role !== "toolResult") continue;
+		const det = m.details as { roomId?: unknown; expired?: boolean } | null | undefined;
+		const belongs = (det && typeof det === "object" && det.roomId === code) || toolCallIds.has(String(m.toolCallId ?? ""));
+		if (!belongs || (det && typeof det === "object" && det.expired === true)) continue;
+		m.details = { roomId: code, expired: true };
+		(m as unknown as { content: unknown }).content = [{ type: "text", text: JSON.stringify({ roomId: code, expired: true }) }];
+		redacted++;
+	}
+	if (redacted > 0) {
+		const tmp = `${file}.tmp-${process.pid}`;
+		try {
+			fs.writeFileSync(tmp, JSON.stringify(record, null, "	"));
+			fs.renameSync(tmp, file);
+		} catch (err) {
+			try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+			console.error("[kuis2-sweep] transcript redaction failed:", err instanceof Error ? err.message : err);
+		}
+	}
+	return redacted;
+}
+
+export function sweepExpiredRooms(now = Date.now()): SweepResult {
+	const db = roomDb();
+	const cutoff = now - roomRetentionMs();
+	const expired = db.prepare("SELECT code, chat_id FROM rooms WHERE COALESCE(last_activity_at, created_at) < ?").all(cutoff) as { code: string; chat_id: string }[];
+	const deleted = { rooms: 0, guests: 0, answers: 0, questions: 0, reactions: 0, transcripts: 0 };
+	for (const room of expired) {
+		const questions = db.prepare("SELECT id, tool_call_id FROM questions WHERE code = ?").all(room.code) as { id: number; tool_call_id: string }[];
+		const calls = new Set(questions.map((q) => String(q.tool_call_id)));
+		deleted.transcripts += redactTranscriptEntries(room.chat_id, room.code, calls);
+		for (const q of questions) {
+			deleted.answers += Number(db.prepare("DELETE FROM answers WHERE question_id = ?").run(q.id).changes);
+			deleted.reactions += Number(db.prepare("DELETE FROM reactions WHERE question_id = ?").run(q.id).changes);
+		}
+		deleted.questions += Number(db.prepare("DELETE FROM questions WHERE code = ?").run(room.code).changes);
+		deleted.guests += Number(db.prepare("DELETE FROM guests WHERE code = ?").run(room.code).changes);
+		deleted.rooms += Number(db.prepare("DELETE FROM rooms WHERE code = ?").run(room.code).changes);
+	}
+	const result: SweepResult = {
+		timestamp: new Date(now).toISOString(),
+		cutoff: new Date(cutoff).toISOString(),
+		retentionHours: ROOM_RETENTION_HOURS,
+		deleted,
+	};
+	try {
+		fs.appendFileSync(sweepLogPath(), JSON.stringify(result) + "\n");
+	} catch (err) {
+		console.error("[kuis2-sweep] could not write sweep.log:", err instanceof Error ? err.message : err);
+	}
+	return result;
+}
+
+let sweepTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Boot sweep + hourly sweep. Idempotent; timer is unref'd so it never holds a process open. */
+export function startRoomSweep(intervalMs = 3600 * 1000): void {
+	if (sweepTimer) return;
+	try { sweepExpiredRooms(); } catch (err) { console.error("[kuis2-sweep] boot sweep failed:", err instanceof Error ? err.message : err); }
+	sweepTimer = setInterval(() => {
+		try { sweepExpiredRooms(); } catch (err) { console.error("[kuis2-sweep] sweep failed:", err instanceof Error ? err.message : err); }
+	}, intervalMs);
+	sweepTimer.unref?.();
 }
