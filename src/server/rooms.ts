@@ -14,7 +14,6 @@ import { pendingQuestionOf, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { parseQuestionInput } from "../core/tool-parts.ts";
 import { dismissedAnswer, questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
-import { hashPassword, verifyPassword } from "./room-auth.ts";
 
 export type RoomKind = "quiz" | "ask" | "explain";
 export interface RoomOption { letter: string; label: string; value: string }
@@ -135,7 +134,7 @@ export function roomDb(): DatabaseSync {
 				.run(id, kind, Date.now());
 		}
 	} catch { /* no chats dir yet */ }
-	seedBreakglassHost(db);
+	// Demo break-glass host row is retired; env KUIS2_HOST_PASSWORD login still works without a hosts row.
 	return db;
 }
 
@@ -165,27 +164,6 @@ export function normalizeEmail(raw: unknown): string | null {
 	const email = raw.trim().toLowerCase();
 	if (email.length < 3 || email.length > 254) return null;
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
-}
-
-function seedBreakglassHost(db: DatabaseSync): void {
-	const pw = process.env.KUIS2_HOST_PASSWORD;
-	if (typeof pw !== "string" || pw.length < 8) return;
-	try {
-		const existing = db.prepare("SELECT * FROM hosts WHERE id = 'breakglass'").get() as Record<string, unknown> | undefined;
-		if (existing) {
-			const row = rowToHost(existing);
-			if (!verifyPassword(pw, row.password_hash)) {
-				db.prepare("UPDATE hosts SET password_hash = ? WHERE id = 'breakglass'").run(hashPassword(pw));
-			}
-			return;
-		}
-		let email = normalizeEmail(process.env.KUIS2_HOST_EMAIL) ?? "admin@openmastery.local";
-		if (db.prepare("SELECT 1 FROM hosts WHERE email = ?").get(email)) email = "breakglass@openmastery.local";
-		db.prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status) VALUES (?, ?, ?, ?, ?, 'active')")
-			.run("breakglass", email, hashPassword(pw), "Admin", Date.now());
-	} catch (err) {
-		console.error("[openmastery] break-glass seed failed:", err instanceof Error ? err.message : err);
-	}
 }
 
 export function hostById(id: string): HostView | null {
