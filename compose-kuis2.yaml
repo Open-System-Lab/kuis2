@@ -9,6 +9,9 @@ services:
     network_mode: host
     volumes:
       - kuis2-data:/data
+      # sweep.log must be visible at ~/kuis2/shots/sweep.log on the host; the
+      # container user cannot traverse /var/lib/docker, so bind the log file.
+      - /home/ubuntu/kuis2/shots/sweep.log:/shots/sweep.log
     env_file:
       - /home/ubuntu/.config/kuis2/env
     environment:
@@ -19,6 +22,7 @@ services:
       KUIS2_WS_PORT: "3006"
       NODE_ENV: production
       LH_DATA_DIR: /data
+      KUIS2_SWEEP_LOG: /shots/sweep.log
       LH_AUTH_FILE: /data/auth.json
       CHROME_PATH: /usr/bin/chromium
     restart: unless-stopped
