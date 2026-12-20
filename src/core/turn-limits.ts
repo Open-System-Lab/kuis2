@@ -120,7 +120,7 @@ export function turnPillModel(usage: TurnQuota, credit?: TurnCredit): TurnPillMo
 	const near = weekly.used / weekly.limit >= 0.8 || session.used / session.limit >= 0.8;
 	return {
 		text: `Sesi ${session.used}/${session.limit} · Pekan ${weekly.used}/${weekly.limit}`,
-		compact: `${session.used}/${session.limit} · ${weekly.used}/${weekly.limit}`,
+		compact: `${session.used}/${session.limit}·${weekly.used}/${weekly.limit}`,
 		ariaLabel: `${session.used} dari ${session.limit} giliran AI di sesi ini · ${weekly.used} dari ${weekly.limit} giliran AI pekan ini · reset ${TURN_LIMITS.resetLabel}`,
 		tone: usage.blocked ? "red" : near ? "amber" : "normal",
 	};

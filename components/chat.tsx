@@ -303,7 +303,7 @@ export function TurnCounterPill({ role, usage, credit }: { role?: "host" | "gues
 			role="status"
 			aria-label={model.ariaLabel}
 			className={cn(
-				"lh-no-drag flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums",
+				"lh-no-drag flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums narrow:px-1.5",
 				model.tone === "red" && "border-red-400/60 bg-red-500/10 text-red-200",
 				model.tone === "amber" && "border-amber-300/60 bg-amber-400/10 text-amber-200",
 				model.tone === "normal" && "border-border/80 text-muted-foreground",
