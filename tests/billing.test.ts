@@ -24,7 +24,7 @@ const {
 	billingStatus,
 	returnUrlFor,
 } = await import("../src/server/billing.ts");
-const { PLANS, GURU_ROOM_CAP, GURU_FAIR_USE, paidPlan, monthStartMs } = await import("../src/core/plans.ts");
+const { PLANS, GURU_ROOM_CAP, GURU_FAIR_USE, paidPlan, monthStartMs, publicPlans, publicPriceCopy } = await import("../src/core/plans.ts");
 const { turnLimitError } = await import("../src/core/turn-limits.ts");
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -89,12 +89,24 @@ test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap, Sekolah quo
 	assert.equal(byId.guru!.limits.monthlyRooms, GURU_ROOM_CAP);
 	assert.equal(GURU_FAIR_USE, 100);
 	assert.equal(GURU_ROOM_CAP, 120);
-	assert.match(byId.guru!.tagline, /fair use 100 ruang/);
+	assert.doesNotMatch(byId.guru!.tagline, /\d/);
 	assert.equal(byId.sekolah!.priceIdr, null);
 	assert.equal(byId.sekolah!.selfServe, false);
 	assert.equal(paidPlan("sekolah"), null);
 	assert.equal(paidPlan("free"), null);
 	assert.equal(paidPlan("guru")?.priceIdr, 49000);
+});
+
+test("SHOW_SEKOLAH off hides Sekolah row + quote sentence; public copy has no ruang number", () => {
+	const off = publicPlans(false).map((p) => p.id);
+	assert.ok(!off.includes("sekolah"));
+	assert.ok(publicPlans(true).some((p) => p.id === "sekolah"));
+	const copyOff = JSON.stringify(publicPriceCopy(false));
+	assert.doesNotMatch(copyOff, /Sekolah|sekolah/);
+	assert.match(JSON.stringify(publicPriceCopy(true)), /Sekolah/);
+	const allOff = JSON.stringify(publicPlans(false)) + copyOff;
+	assert.doesNotMatch(allOff, /\d+\s*ruang/i);
+	assert.doesNotMatch(allOff, /ruang per bulan/i);
 });
 
 test("checkout mints once, webhook upgrades plan, duplicate/replay never extends twice", async () => {

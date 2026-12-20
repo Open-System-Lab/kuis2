@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PLANS, PRICE_TABLE_COPY, type PlanDef } from "@/src/core/plans";
+import type { PlanDef } from "@/src/core/plans";
+
+interface PricePayload {
+	checkoutReady?: boolean;
+	plans?: PlanDef[];
+	priceCopy?: { title: string; note: string; fairUse: string };
+}
 
 /** POST /api/billing/checkout → redirect to the DOKU QRIS checkout page. */
 export async function beginCheckout(plan: string): Promise<void> {
@@ -54,19 +60,22 @@ export function CheckoutButton({ plan, className }: { plan: PlanDef; className?:
  * Hidden until DOKU checkout is configured (checkoutReady from /api/limits) so
  * no dead "Bayar QRIS" button or pre-gate price ever shows. */
 export function PriceTable() {
-	const [ready, setReady] = useState(false);
+	const [data, setData] = useState<PricePayload | null>(null);
 	useEffect(() => {
 		fetch("/api/limits", { cache: "no-store" })
 			.then((res) => (res.ok ? res.json() : null))
-			.then((data: { checkoutReady?: boolean } | null) => setReady(data?.checkoutReady === true))
+			.then((payload: PricePayload | null) => setData(payload))
 			.catch(() => {});
 	}, []);
-	if (!ready) return null;
+	// Server decides which plans/copy are public (SHOW_SEKOLAH flag) and checkoutReady.
+	if (!data?.checkoutReady || !data.plans || !data.priceCopy) return null;
+	const plans = data.plans;
+	const copy = data.priceCopy;
 	return (
-		<section className="mt-6 w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={PRICE_TABLE_COPY.title}>
-			<h2 className="font-title text-lg tracking-tight">{PRICE_TABLE_COPY.title}</h2>
+		<section className="mt-6 w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={copy.title}>
+			<h2 className="font-title text-lg tracking-tight">{copy.title}</h2>
 			<ul className="mt-3 flex flex-col gap-3">
-				{PLANS.map((plan) => (
+				{plans.map((plan) => (
 					<li key={plan.id} className="flex flex-col gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
 						<div className="flex items-baseline justify-between gap-2">
 							<span className="text-sm font-medium text-foreground">{plan.name}</span>
@@ -78,8 +87,8 @@ export function PriceTable() {
 					</li>
 				))}
 			</ul>
-			<p className="mt-3 text-xs text-muted-foreground">{PRICE_TABLE_COPY.fairUse}</p>
-			<p className="mt-2 text-xs text-muted-foreground">{PRICE_TABLE_COPY.note}</p>
+			<p className="mt-3 text-xs text-muted-foreground">{copy.fairUse}</p>
+			<p className="mt-2 text-xs text-muted-foreground">{copy.note}</p>
 		</section>
 	);
 }

@@ -66,7 +66,7 @@ export const PLANS: readonly PlanDef[] = [
 		name: "Guru",
 		priceIdr: 49_000,
 		priceLabel: "Rp49.000/bln",
-		tagline: `Ruang kelas live; fair use ${GURU_FAIR_USE} ruang per bulan.`,
+		tagline: "Ruang kelas live; pemakaian wajar berlaku.",
 		limits: { weekly: null, perSession: null, monthlyRooms: GURU_ROOM_CAP },
 		selfServe: true,
 	},
@@ -81,12 +81,31 @@ export const PLANS: readonly PlanDef[] = [
 	},
 ];
 
-/** Marketing copy (t_6c7027d6), non-PKP variant. */
+/** Marketing copy (t_6c7027d6), non-PKP variant. No numeric room cap until
+ * PKP/cap is decided (t_e1a5ad8e); Sekolah sentence is appended only when the
+ * SHOW_SEKOLAH flag is on. */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
-	note: "Paket aktif 30 hari sejak pembayaran. Paket Sekolah lewat penawaran: me@fitrafep.com.",
-	fairUse: `Fair use ruang (paket Guru): ${GURU_FAIR_USE} ruang kelas live per bulan kalender WIB, batas teknis ${GURU_ROOM_CAP} ruang per bulan. Setiap ruang yang dibuat dihitung satu.`,
+	note: "Paket aktif 30 hari sejak pembayaran.",
+	sekolahNote: "Paket Sekolah lewat penawaran: me@fitrafep.com.",
+	fairUse: "Fair use ruang kelas live (paket Guru) dihitung per ruang yang dibuat, per bulan kalender WIB.",
 } as const;
+
+/** Sekolah row is hidden until its gate passes; opt in with SHOW_SEKOLAH=1. */
+export function sekolahEnabled(): boolean {
+	return process.env.SHOW_SEKOLAH === "1" || process.env.SHOW_SEKOLAH === "true";
+}
+
+/** Plans visible to the public/price UI (Sekolah filtered unless flagged). */
+export function publicPlans(showSekolah = sekolahEnabled()): readonly PlanDef[] {
+	return showSekolah ? PLANS : PLANS.filter((p) => p.id !== "sekolah");
+}
+
+/** Price-table copy with the Sekolah sentence only when flagged on. */
+export function publicPriceCopy(showSekolah = sekolahEnabled()) {
+	const { sekolahNote, ...base } = PRICE_TABLE_COPY;
+	return showSekolah ? { ...base, note: `${base.note} ${sekolahNote}` } : base;
+}
 
 export function planById(id: string | null | undefined): PlanDef | undefined {
 	return PLANS.find((p) => p.id === id);
