@@ -335,5 +335,10 @@ export function handleDokuNotification(raw: Uint8Array, headers: Headers, cfg: D
 	} else {
 		console.info(`[billing] notify accepted invoice=${fields.number} status=${fields.status} channel=${fields.channel} granted=false`);
 	}
+	// Read-only metrics source for /admin (QRIS webhook ok/fail); never blocks the reply.
+	try {
+		roomDb().prepare("INSERT INTO billing_events (number, status, granted, reason, created_at) VALUES (?, ?, ?, ?, ?)")
+			.run(fields.number, fields.status || "UNKNOWN", granted ? 1 : 0, reason, now);
+	} catch { /* metrics only */ }
 	return { ok: true, status: 200, body: { ok: true, granted } };
 }

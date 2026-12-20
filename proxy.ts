@@ -28,6 +28,10 @@ export function proxy(request: NextRequest) {
 		if (isApi) {
 			return NextResponse.json({ error: "Host login required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
 		}
+		// Operator dashboards answer 403 to guests — no redirect, no content, no hint they exist.
+		if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+			return new NextResponse("Forbidden", { status: 403, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
+		}
 		const url = request.nextUrl.clone();
 		url.pathname = "/login";
 		url.search = `next=${encodeURIComponent(pathname + request.nextUrl.search)}`;

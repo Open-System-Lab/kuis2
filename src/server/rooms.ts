@@ -149,6 +149,14 @@ export function roomDb(): DatabaseSync {
 		);
 		CREATE INDEX IF NOT EXISTS turn_meter_host ON turn_meter (host_id, created_at);
 		CREATE INDEX IF NOT EXISTS turn_meter_chat ON turn_meter (chat_id);
+		CREATE TABLE IF NOT EXISTS billing_events (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			number TEXT NOT NULL,
+			status TEXT NOT NULL,
+			granted INTEGER NOT NULL,
+			reason TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL
+		);
 	`);
 	dbSingleton = db;
 	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }
