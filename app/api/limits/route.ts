@@ -3,6 +3,7 @@ import { requestHostId } from "@/src/server/host-access";
 import { turnUsageFor } from "@/src/server/turn-limits";
 import { FREE_PLAN_COPY, TURN_LIMITS } from "@/src/core/turn-limits";
 import { PLANS, PRICE_TABLE_COPY } from "@/src/core/plans";
+import { dokuConfig, dokuReady } from "@/src/server/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,9 @@ export async function GET(req: Request) {
 		copy: FREE_PLAN_COPY,
 	};
 	const chatId = new URL(req.url).searchParams.get("chatId");
-	if (!chatId) return Response.json({ limits, plans: PLANS, priceCopy: PRICE_TABLE_COPY }, { headers: NO_STORE });
+	// Price UI renders only when DOKU checkout can actually mint a payment.
+	const checkoutReady = dokuReady(dokuConfig());
+	if (!chatId) return Response.json({ limits, plans: PLANS, priceCopy: PRICE_TABLE_COPY, checkoutReady }, { headers: NO_STORE });
 	const hostId = requestHostId(req);
 	if (!hostId) return Response.json({ error: "Host login required" }, { status: 401, headers: NO_STORE });
 	// Legacy chats without a room mapping still need to load their wall.
@@ -33,7 +36,7 @@ export async function GET(req: Request) {
 	}
 	const ent = hostEntitlement(hostId);
 	return Response.json(
-		{ limits, plans: PLANS, priceCopy: PRICE_TABLE_COPY, plan: ent.plan, planUntil: ent.planUntil, usage: turnUsageFor(hostId, chatId) },
+		{ limits, plans: PLANS, priceCopy: PRICE_TABLE_COPY, checkoutReady, plan: ent.plan, planUntil: ent.planUntil, usage: turnUsageFor(hostId, chatId) },
 		{ headers: NO_STORE },
 	);
 }

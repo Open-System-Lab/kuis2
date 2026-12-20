@@ -299,3 +299,11 @@ test("checkout return URL, billing status fields (roomsUsed/roomCap/open.expires
 	assert.equal(mock.calls.length, 2);
 	assert.equal(invoiceByNumber(first.number)!.status, "expired");
 });
+
+test("pre-gate copy: no bare 'tanpa batas', no vendor name, no PPN claim", async () => {
+	const { PRICE_TABLE_COPY } = await import("../src/core/plans.ts");
+	const all = [PRICE_TABLE_COPY.title, PRICE_TABLE_COPY.note, PRICE_TABLE_COPY.fairUse, ...PLANS.flatMap((p) => [p.name, p.priceLabel, p.tagline])].join("\n");
+	assert.doesNotMatch(all, /tanpa batas/i);
+	assert.doesNotMatch(all, /doku/i);
+	assert.doesNotMatch(all, /ppn/i);
+});

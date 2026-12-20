@@ -57,7 +57,7 @@ export const PLANS: readonly PlanDef[] = [
 		name: "Mandiri",
 		priceIdr: 29_000,
 		priceLabel: "Rp29.000/bln",
-		tagline: "Latihan mandiri tanpa batas giliran AI.",
+		tagline: "Latihan mandiri dengan giliran AI sesuai paket.",
 		limits: { weekly: null, perSession: null, monthlyRooms: null },
 		selfServe: true,
 	},
@@ -66,7 +66,7 @@ export const PLANS: readonly PlanDef[] = [
 		name: "Guru",
 		priceIdr: 49_000,
 		priceLabel: "Rp49.000/bln",
-		tagline: `Ruang kelas live dengan giliran AI tanpa batas; fair use ${GURU_FAIR_USE} ruang per bulan.`,
+		tagline: `Ruang kelas live; fair use ${GURU_FAIR_USE} ruang per bulan.`,
 		limits: { weekly: null, perSession: null, monthlyRooms: GURU_ROOM_CAP },
 		selfServe: true,
 	},
@@ -84,7 +84,7 @@ export const PLANS: readonly PlanDef[] = [
 /** Marketing copy (t_6c7027d6), non-PKP variant. */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
-	note: "Harga per bulan, belum termasuk PPN. Pembayaran QRIS via DOKU. Paket aktif 30 hari sejak pembayaran. Paket Sekolah lewat penawaran: me@fitrafep.com.",
+	note: "Paket aktif 30 hari sejak pembayaran. Paket Sekolah lewat penawaran: me@fitrafep.com.",
 	fairUse: `Fair use ruang (paket Guru): ${GURU_FAIR_USE} ruang kelas live per bulan kalender WIB, batas teknis ${GURU_ROOM_CAP} ruang per bulan. Setiap ruang yang dibuat dihitung satu.`,
 } as const;
 

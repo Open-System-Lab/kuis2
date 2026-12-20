@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PLANS, PRICE_TABLE_COPY, type PlanDef } from "@/src/core/plans";
 
 /** POST /api/billing/checkout → redirect to the DOKU QRIS checkout page. */
@@ -50,8 +50,18 @@ export function CheckoutButton({ plan, className }: { plan: PlanDef; className?:
 	);
 }
 
-/** Price table rendered on /login + /signup, copy from src/core/plans.ts. */
+/** Price table rendered on /login + /signup, copy from src/core/plans.ts.
+ * Hidden until DOKU checkout is configured (checkoutReady from /api/limits) so
+ * no dead "Bayar QRIS" button or pre-gate price ever shows. */
 export function PriceTable() {
+	const [ready, setReady] = useState(false);
+	useEffect(() => {
+		fetch("/api/limits", { cache: "no-store" })
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data: { checkoutReady?: boolean } | null) => setReady(data?.checkoutReady === true))
+			.catch(() => {});
+	}, []);
+	if (!ready) return null;
 	return (
 		<section className="mt-6 w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={PRICE_TABLE_COPY.title}>
 			<h2 className="font-title text-lg tracking-tight">{PRICE_TABLE_COPY.title}</h2>

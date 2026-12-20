@@ -272,16 +272,18 @@ export function PendingTurnIndicator({ evaluating }: { evaluating: boolean }) {
 }
 
 /** In-room upgrade wall: copy + counters from the single turn-limits config. */
-export function TurnWall({ copy }: { copy: TurnWallCopy }) {
+export function TurnWall({ copy, checkoutReady = false }: { copy: TurnWallCopy; checkoutReady?: boolean }) {
 	return (
 		<div data-testid="turn-wall" role="status" className="flex flex-col gap-1 px-4 py-3 text-sm">
 			<p className="font-medium text-foreground">{copy.title}</p>
 			<p className="text-muted-foreground">{copy.body}</p>
-			<div className="mt-1 flex flex-wrap gap-2">
-				{PLANS.filter((plan) => plan.selfServe).map((plan) => (
-					<CheckoutButton key={plan.id} plan={plan} className="min-h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50" />
-				))}
-			</div>
+			{checkoutReady && (
+				<div className="mt-1 flex flex-wrap gap-2">
+					{PLANS.filter((plan) => plan.selfServe).map((plan) => (
+						<CheckoutButton key={plan.id} plan={plan} className="min-h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50" />
+					))}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -629,10 +631,14 @@ export function Chat({
 	// FREE-PLAN TURN WALL: this room's usage from the same config the server
 	// gate reads. Refetched at mount, when a turn settles, and after an error.
 	const [turnUsage, setTurnUsage] = useState<TurnQuota | null>(null);
+	const [checkoutReady, setCheckoutReady] = useState(false);
 	const refreshTurnUsage = useCallback(() => {
 		void fetch(`/api/limits?chatId=${encodeURIComponent(chatId)}`, { cache: "no-store" })
 			.then((res) => (res.ok ? res.json() : null))
-			.then((data: { usage?: TurnQuota } | null) => { if (data?.usage) setTurnUsage(data.usage); })
+			.then((data: { usage?: TurnQuota; checkoutReady?: boolean } | null) => {
+				setCheckoutReady(data?.checkoutReady === true);
+				if (data?.usage) setTurnUsage(data.usage);
+			})
 			.catch(() => {});
 	}, [chatId]);
 	useEffect(() => { refreshTurnUsage(); }, [refreshTurnUsage, status, error]);
@@ -2116,7 +2122,7 @@ export function Chat({
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
 					statsPortalHostRef={sessionFindScopeRef}
-					turnWall={turnWall && (pending || activeProblem) ? <TurnWall copy={turnWall} /> : undefined}
+					turnWall={turnWall && (pending || activeProblem) ? <TurnWall copy={turnWall} checkoutReady={checkoutReady} /> : undefined}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
@@ -2189,7 +2195,7 @@ export function Chat({
 					}
 					composer={
 						turnWall ? (
-							<TurnWall copy={turnWall} />
+							<TurnWall copy={turnWall} checkoutReady={checkoutReady} />
 						) : (
 						<ChatSessionComposer
 							// Stop aborts ANY in-flight turn (stream-reattach wave): the

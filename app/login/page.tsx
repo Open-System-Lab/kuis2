@@ -36,7 +36,8 @@ export default function LoginPage() {
 		}
 	};
 	return (
-		<main className="flex min-h-dvh flex-col items-center justify-center bg-background p-6 text-foreground">
+		<main className="flex min-h-dvh flex-col items-center bg-background p-6 text-foreground">
+			<div className="m-auto flex w-full flex-col items-center">
 			<form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
 				<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Sign in to your host account. Guests join with a room code.</p>
@@ -74,6 +75,7 @@ export default function LoginPage() {
 			</form>
 			<PriceTable />
 			<LegalFooter />
+			</div>
 		</main>
 	);
 }
