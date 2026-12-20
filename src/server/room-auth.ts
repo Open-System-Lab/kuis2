@@ -102,6 +102,8 @@ export function hostAuthorized(req: Request): boolean {
 export function isPublicPath(pathname: string): boolean {
 	if (pathname === "/login" || pathname === "/signup" || pathname === "/join" || pathname.startsWith("/join/")) return true;
 	if (pathname === "/privasi" || pathname === "/ketentuan" || pathname === "/source") return true;
+	// Login-page proof clips + posters (static, no data).
+	if (pathname.startsWith("/proof/")) return true;
 	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true;
 	if (pathname === "/api/limits") return true;
 	if (pathname === "/api/billing/doku") return true;
