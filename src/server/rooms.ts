@@ -14,6 +14,7 @@ import { pendingQuestionOf, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { parseQuestionInput } from "../core/tool-parts.ts";
 import { dismissedAnswer, questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
+import { UNLIMITED, effectivePlan, limitsForPlan, monthStartMs, type PlanId, type PlanLimits } from "../core/plans.ts";
 
 export type RoomKind = "quiz" | "ask" | "explain";
 export interface RoomOption { letter: string; label: string; value: string }
@@ -82,8 +83,24 @@ export function roomDb(): DatabaseSync {
 			password_hash TEXT NOT NULL,
 			display_name TEXT NOT NULL,
 			created_at INTEGER NOT NULL,
-			status TEXT NOT NULL DEFAULT 'active'
+			status TEXT NOT NULL DEFAULT 'active',
+			plan TEXT NOT NULL DEFAULT 'free',
+			plan_until INTEGER,
+			role TEXT NOT NULL DEFAULT 'host'
 		);
+		CREATE TABLE IF NOT EXISTS invoices (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			number TEXT NOT NULL UNIQUE,
+			host_id TEXT NOT NULL,
+			plan TEXT NOT NULL,
+			amount INTEGER NOT NULL,
+			status TEXT NOT NULL DEFAULT 'pending',
+			doku_url TEXT NOT NULL DEFAULT '',
+			doku_session TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			paid_at INTEGER
+		);
+		CREATE INDEX IF NOT EXISTS invoices_host ON invoices (host_id, status);
 		CREATE TABLE IF NOT EXISTS chats (
 			chat_id TEXT PRIMARY KEY,
 			host_id TEXT NOT NULL,
@@ -136,6 +153,9 @@ export function roomDb(): DatabaseSync {
 	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE rooms ADD COLUMN host_id TEXT"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE rooms ADD COLUMN last_activity_at INTEGER"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE hosts ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE hosts ADD COLUMN plan_until INTEGER"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE hosts ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch { /* already present */ }
 	// Backfill from the newest room-scoped row; rooms older than retention go on
 	// the next sweep. New rooms and activity write the column directly.
 	db.exec(`UPDATE rooms SET last_activity_at = MAX(
@@ -254,6 +274,33 @@ export function hostOwnsRoom(room: Room | null, hostId: string): boolean {
 	return !!room && room.hostId === hostId;
 }
 
+// ─── plan + entitlement (hosts.plan / plan_until / role, see core/plans.ts) ──
+export interface HostEntitlement {
+	plan: PlanId;
+	planUntil: number | null;
+	role: string;
+	limits: PlanLimits;
+}
+
+/** The host's effective entitlement right now (lapsed paid periods fall back to free). */
+export function hostEntitlement(hostId: string, now = Date.now()): HostEntitlement {
+	// Env-password break-glass admin has no hosts row and is never metered.
+	if (hostId === "breakglass") return { plan: "free", planUntil: null, role: "admin", limits: UNLIMITED };
+	const r = roomDb().prepare("SELECT plan, plan_until, role FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
+	const plan = effectivePlan(r?.plan, r?.plan_until, now);
+	const role = typeof r?.role === "string" ? r.role : "host";
+	const until = r?.plan_until === null || r?.plan_until === undefined ? null : Number(r.plan_until);
+	return { plan, planUntil: until, role, limits: role === "admin" ? UNLIMITED : limitsForPlan(plan) };
+}
+
+/** Guru fair-use cap: rooms (= chats, which outlive the 24 h room purge) this calendar month. */
+export function roomQuotaExceeded(hostId: string, now = Date.now()): boolean {
+	const cap = hostEntitlement(hostId, now).limits.monthlyRooms;
+	if (cap === null) return false;
+	const row = roomDb().prepare("SELECT count(*) AS n FROM chats WHERE host_id = ? AND created_at >= ?").get(hostId, monthStartMs(now)) as { n?: unknown } | undefined;
+	return Number(row?.n ?? 0) >= cap;
+}
+
 /** Test hook: drop the cached connection so a new KUIS2_DB_PATH is honoured. */
 export function resetRoomDbForTests(): void {
 	try { dbSingleton?.close(); } catch { /* ignore */ }
@@ -318,6 +365,9 @@ export function createRoom(chatId: string, hostId = "breakglass"): { ok: true; r
 			return { ok: true, room: { ...existing, hostId } };
 		}
 		return { ok: true, room: existing };
+	}
+	if (roomQuotaExceeded(hostId)) {
+		return { ok: false, status: 402, error: "Batas ruang fair use paket ini tercapai bulan ini. Upgrade paket untuk lanjut." };
 	}
 	const room: Room = { code: newCode(), chatId, hostId, createdAt: Date.now() };
 	roomDb().prepare("INSERT INTO rooms (code, chat_id, host_id, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?)").run(room.code, room.chatId, room.hostId, room.createdAt, room.createdAt);

@@ -1,5 +1,5 @@
 import { chainsForSelection, formatChainLine, newGraphContextMessage, type GraphContextPick } from "@/src/core";
-import { createRoom } from "@/src/server/rooms";
+import { createRoom, roomQuotaExceeded } from "@/src/server/rooms";
 import { compactionInFlight, createChat, hostOwnsChat, hostRequired, isTurnRunning, listChats, readSettingsRecord, requestHostId, setChatOwner, stores, titleFromPrompt } from "@/src/server";
 import type { ChatListItem } from "@/src/core";
 
@@ -26,6 +26,12 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
 	const hostId = requestHostId(req);
 	if (!hostId) return hostRequired();
+	if (roomQuotaExceeded(hostId)) {
+		return Response.json(
+			{ code: "room_limit", error: "Batas ruang fair use paket ini tercapai bulan ini. Upgrade paket untuk lanjut." },
+			{ status: 402, headers: { "Cache-Control": "no-store" } },
+		);
+	}
 	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown };
 	const title = typeof body.title === "string" ? body.title : "";
 	// Practice sessions (owner, 2026-10-04): kind "practice" marks the

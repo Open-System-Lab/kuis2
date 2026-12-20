@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LegalFooter } from "@/components/legal-footer";
+import { PriceTable } from "@/components/price-table";
 import { FREE_PLAN_COPY } from "@/src/core/turn-limits";
 
 export default function LoginPage() {
@@ -71,6 +72,7 @@ export default function LoginPage() {
 					No account? <Link href="/signup" className="text-foreground underline underline-offset-2">Create one</Link>
 				</p>
 			</form>
+			<PriceTable />
 			<LegalFooter />
 		</main>
 	);

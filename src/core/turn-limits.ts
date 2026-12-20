@@ -14,9 +14,15 @@ export const TURN_LIMITS = {
 
 export type TurnLimitScope = "week" | "session";
 
+/** Per-plan limits: `null` = unlimited (paid plans; see src/core/plans.ts). */
+export interface TurnLimitConfig {
+	weekly: number | null;
+	perSession: number | null;
+}
+
 export interface TurnQuota {
-	weekly: { used: number; limit: number };
-	session: { used: number; limit: number };
+	weekly: { used: number; limit: number | null };
+	session: { used: number; limit: number | null };
 	blocked: TurnLimitScope | null;
 	resetsAt: number;
 }
@@ -42,11 +48,20 @@ export function weekResetsAt(now: number): number {
 	return weekStartMs(now) + WEEK_MS;
 }
 
-export function buildTurnUsage(weeklyUsed: number, sessionUsed: number, now: number): TurnQuota {
-	const weekly = { used: weeklyUsed, limit: TURN_LIMITS.weekly };
-	const session = { used: sessionUsed, limit: TURN_LIMITS.perSession };
+export function buildTurnUsage(
+	weeklyUsed: number,
+	sessionUsed: number,
+	now: number,
+	limits: TurnLimitConfig = TURN_LIMITS,
+): TurnQuota {
+	const weekly = { used: weeklyUsed, limit: limits.weekly };
+	const session = { used: sessionUsed, limit: limits.perSession };
 	const blocked: TurnLimitScope | null =
-		weeklyUsed >= TURN_LIMITS.weekly ? "week" : sessionUsed >= TURN_LIMITS.perSession ? "session" : null;
+		limits.weekly !== null && weeklyUsed >= limits.weekly
+			? "week"
+			: limits.perSession !== null && sessionUsed >= limits.perSession
+				? "session"
+				: null;
 	return { weekly, session, blocked, resetsAt: weekResetsAt(now) };
 }
 

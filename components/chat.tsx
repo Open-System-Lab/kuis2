@@ -13,6 +13,8 @@ import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
 import { turnWallCopy, type TurnWallCopy, type TurnQuota } from "@/src/core/turn-limits";
+import { PLANS } from "@/src/core/plans";
+import { CheckoutButton } from "./price-table";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
 import { Hint } from "@/components/ui/hint";
@@ -275,6 +277,11 @@ export function TurnWall({ copy }: { copy: TurnWallCopy }) {
 		<div data-testid="turn-wall" role="status" className="flex flex-col gap-1 px-4 py-3 text-sm">
 			<p className="font-medium text-foreground">{copy.title}</p>
 			<p className="text-muted-foreground">{copy.body}</p>
+			<div className="mt-1 flex flex-wrap gap-2">
+				{PLANS.filter((plan) => plan.selfServe).map((plan) => (
+					<CheckoutButton key={plan.id} plan={plan} className="min-h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50" />
+				))}
+			</div>
 		</div>
 	);
 }

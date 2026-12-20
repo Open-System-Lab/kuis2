@@ -53,6 +53,7 @@ export { localSttStatusResponse, localSttDownloadResponse, localSttRemoveRespons
 export { fileAccessConfigurationError } from "./file-access.ts";
 export * from "./turn-liveness.ts";
 export * from "./turn-limits.ts";
+export * from "./billing.ts";
 export * from "./turn-runs.ts";
 export * from "./dismissal-park.ts";
 export * from "./compaction.ts";

@@ -1,16 +1,18 @@
-import { getRoomByChat, hostOwnsChat } from "@/src/server/rooms";
+import { getRoomByChat, hostEntitlement, hostOwnsChat } from "@/src/server/rooms";
 import { requestHostId } from "@/src/server/host-access";
 import { turnUsageFor } from "@/src/server/turn-limits";
 import { FREE_PLAN_COPY, TURN_LIMITS } from "@/src/core/turn-limits";
+import { PLANS, PRICE_TABLE_COPY } from "@/src/core/plans";
 
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 /**
- * Public counter config for the landing copy; with `?chatId=` it also carries
- * the signed-in host's live usage for that room (the in-room upgrade wall).
- * Numbers always come from src/core/turn-limits.ts.
+ * Public counter config for the landing copy + price table; with `?chatId=` it
+ * also carries the signed-in host's live usage for that room (the in-room
+ * upgrade wall). Numbers always come from src/core/turn-limits.ts +
+ * src/core/plans.ts.
  */
 export async function GET(req: Request) {
 	const limits = {
@@ -21,7 +23,7 @@ export async function GET(req: Request) {
 		copy: FREE_PLAN_COPY,
 	};
 	const chatId = new URL(req.url).searchParams.get("chatId");
-	if (!chatId) return Response.json({ limits }, { headers: NO_STORE });
+	if (!chatId) return Response.json({ limits, plans: PLANS, priceCopy: PRICE_TABLE_COPY }, { headers: NO_STORE });
 	const hostId = requestHostId(req);
 	if (!hostId) return Response.json({ error: "Host login required" }, { status: 401, headers: NO_STORE });
 	// Legacy chats without a room mapping still need to load their wall.
@@ -29,5 +31,9 @@ export async function GET(req: Request) {
 	if (!hostOwnsChat(chatId, hostId) && (!room || room.hostId !== hostId)) {
 		return Response.json({ error: "Not found" }, { status: 404, headers: NO_STORE });
 	}
-	return Response.json({ limits, usage: turnUsageFor(hostId, chatId) }, { headers: NO_STORE });
+	const ent = hostEntitlement(hostId);
+	return Response.json(
+		{ limits, plans: PLANS, priceCopy: PRICE_TABLE_COPY, plan: ent.plan, planUntil: ent.planUntil, usage: turnUsageFor(hostId, chatId) },
+		{ headers: NO_STORE },
+	);
 }
