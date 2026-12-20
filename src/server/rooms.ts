@@ -303,12 +303,17 @@ export function hostEntitlement(hostId: string, now = Date.now()): HostEntitleme
 	};
 }
 
+/** Rooms (= chats, which outlive the 24 h room purge) this calendar month. */
+export function roomsUsedThisMonth(hostId: string, now = Date.now()): number {
+	const row = roomDb().prepare("SELECT count(*) AS n FROM chats WHERE host_id = ? AND created_at >= ?").get(hostId, monthStartMs(now)) as { n?: unknown } | undefined;
+	return Number(row?.n ?? 0);
+}
+
 /** Guru fair-use cap: rooms (= chats, which outlive the 24 h room purge) this calendar month. */
 export function roomQuotaExceeded(hostId: string, now = Date.now()): boolean {
 	const cap = hostEntitlement(hostId, now).limits.monthlyRooms;
 	if (cap === null) return false;
-	const row = roomDb().prepare("SELECT count(*) AS n FROM chats WHERE host_id = ? AND created_at >= ?").get(hostId, monthStartMs(now)) as { n?: unknown } | undefined;
-	return Number(row?.n ?? 0) >= cap;
+	return roomsUsedThisMonth(hostId, now) >= cap;
 }
 
 /** Test hook: drop the cached connection so a new KUIS2_DB_PATH is honoured. */

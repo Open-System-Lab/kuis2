@@ -120,4 +120,13 @@ describe("new-session create and handover", () => {
 			assert.equal(data.size, 0);
 		}
 	});
+	it("surfaces the server's 402 room-limit message instead of the generic failure", async () => {
+		const starter = new SessionStarter();
+		const message = "Batas ruang fair use paket ini tercapai bulan ini. Upgrade paket untuk lanjut.";
+		await assert.rejects(
+			starter.start({ title: "hello" }, (async () => Response.json({ code: "room_limit", error: message }, { status: 402 })) as typeof fetch),
+			(err: unknown) => err instanceof Error && err.message === message,
+		);
+		assert.equal(data.size, 0);
+	});
 });

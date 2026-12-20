@@ -13,14 +13,20 @@
  * Env: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production.
  */
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { roomDb, hostEntitlement } from "./rooms.ts";
+import { roomDb, hostEntitlement, roomsUsedThisMonth } from "./rooms.ts";
 import { nextPlanUntil, paidPlan, type PaidPlanId, type PlanId } from "../core/plans.ts";
 
 export const DOKU_NOTIFY_TARGET = "/api/billing/doku";
 export const DOKU_PAYMENT_TARGET = "/checkout/v1/payment";
 /** 24 h payment window, DOKU's unit is minutes. */
 const DUE_MINUTES = 1440;
+const DUE_MS = DUE_MINUTES * 60_000;
 const MINT_TIMEOUT_MS = 15_000;
+
+/** Where DOKU's result page links back to ("Back to merchant" button). */
+export function returnUrlFor(invoiceNumber: string, base = process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com"): string {
+	return `${base.replace(/\/$/, "")}/billing/selesai?number=${encodeURIComponent(invoiceNumber)}`;
+}
 
 export interface DokuConfig {
 	clientId: string;
@@ -108,7 +114,12 @@ export function invoiceByNumber(number: string): InvoiceRow | null {
 	return r ? toInvoice(r) : null;
 }
 
-export function openInvoice(hostId: string, plan?: string): InvoiceRow | null {
+/** Pending invoices past the 24 h DOKU window can no longer be paid. */
+function expireStaleInvoices(hostId: string, now: number): void {
+	roomDb().prepare("UPDATE invoices SET status = 'expired' WHERE host_id = ? AND status = 'pending' AND created_at <= ?").run(hostId, now - DUE_MS);
+}
+
+function openInvoice(hostId: string, plan?: string): InvoiceRow | null {
 	const r = (plan
 		? roomDb().prepare("SELECT * FROM invoices WHERE host_id = ? AND plan = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(hostId, plan)
 		: roomDb().prepare("SELECT * FROM invoices WHERE host_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(hostId)) as
@@ -134,18 +145,33 @@ export interface BillingStatus {
 	planUntil: number | null;
 	role: string;
 	configured: boolean;
-	open: { number: string; plan: string; amount: number; url: string; createdAt: number } | null;
+	roomsUsed: number;
+	roomCap: number | null;
+	open: { number: string; plan: string; amount: number; url: string; createdAt: number; expiresAt: number; state: string } | null;
 }
 
 export function billingStatus(hostId: string, cfg = dokuConfig(), now = Date.now()): BillingStatus {
 	const ent = hostEntitlement(hostId, now);
 	const open = openInvoice(hostId);
+	const expiresAt = open ? open.created_at + DUE_MS : 0;
 	return {
 		plan: ent.plan,
 		planUntil: ent.planUntil,
 		role: ent.role,
 		configured: dokuReady(cfg),
-		open: open ? { number: open.number, plan: open.plan, amount: open.amount, url: open.doku_url, createdAt: open.created_at } : null,
+		roomsUsed: roomsUsedThisMonth(hostId, now),
+		roomCap: ent.limits.monthlyRooms,
+		open: open
+			? {
+					number: open.number,
+					plan: open.plan,
+					amount: open.amount,
+					url: open.doku_url,
+					createdAt: open.created_at,
+					expiresAt,
+					state: expiresAt > now ? "pending" : "expired",
+				}
+			: null,
 	};
 }
 
@@ -158,7 +184,10 @@ export async function mintDokuLink(
 	fetchImpl: typeof fetch = fetch,
 	now = Date.now(),
 ): Promise<{ url: string; session: string }> {
-	const body = JSON.stringify({ order: { amount, invoice_number: number }, payment: { payment_due_date: DUE_MINUTES } });
+	const body = JSON.stringify({
+		order: { amount, invoice_number: number, callback_url_result: returnUrlFor(number) },
+		payment: { payment_due_date: DUE_MINUTES },
+	});
 	const requestId = randomUUID();
 	const timestamp = dokuStamp(now);
 	const signature = dokuSignature(
@@ -205,6 +234,7 @@ export async function startCheckout(
 	if (!plan) return { ok: false, status: 400, error: "Paket tidak tersedia untuk checkout mandiri" };
 	if (!dokuReady(cfg)) return { ok: false, status: 503, error: "Pembayaran belum dikonfigurasi" };
 
+	expireStaleInvoices(hostId, now);
 	let invoice = openInvoice(hostId, plan.id) ?? createInvoice(hostId, plan.id, plan.priceIdr, now);
 	if (invoice.doku_url) return { ok: true, number: invoice.number, amount: invoice.amount, url: invoice.doku_url };
 	let link: { url: string; session: string };

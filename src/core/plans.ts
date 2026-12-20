@@ -13,7 +13,9 @@ import { TURN_LIMITS } from "./turn-limits.ts";
 export type PlanId = "free" | "mandiri" | "guru" | "sekolah";
 export type PaidPlanId = "mandiri" | "guru";
 
-/** Guru fair-use rooms per calendar month (WIB). */
+/** Guru fair-use rooms per calendar month (WIB) — the published allowance. */
+export const GURU_FAIR_USE = 100;
+/** Hard technical cap enforced in code (headroom above fair use). */
 export const GURU_ROOM_CAP = 120;
 
 /** One paid period = 30 days from payment (or from the end of the current period). */
@@ -46,7 +48,7 @@ export const PLANS: readonly PlanDef[] = [
 		name: "Gratis",
 		priceIdr: 0,
 		priceLabel: "Rp0",
-		tagline: `${TURN_LIMITS.weekly} giliran AI/minggu · ${TURN_LIMITS.perSession} per sesi. Reset ${TURN_LIMITS.resetLabel}.`,
+		tagline: `Belajar mandiri dan ruang kelas live dengan ${TURN_LIMITS.weekly} giliran AI tiap minggu.`,
 		limits: { weekly: TURN_LIMITS.weekly, perSession: TURN_LIMITS.perSession, monthlyRooms: null },
 		selfServe: false,
 	},
@@ -64,7 +66,7 @@ export const PLANS: readonly PlanDef[] = [
 		name: "Guru",
 		priceIdr: 49_000,
 		priceLabel: "Rp49.000/bln",
-		tagline: `Kelas tanpa batas giliran AI + ${GURU_ROOM_CAP} ruang/bulan (fair use).`,
+		tagline: `Ruang kelas live dengan giliran AI tanpa batas; fair use ${GURU_FAIR_USE} ruang per bulan.`,
 		limits: { weekly: null, perSession: null, monthlyRooms: GURU_ROOM_CAP },
 		selfServe: true,
 	},
@@ -73,15 +75,17 @@ export const PLANS: readonly PlanDef[] = [
 		name: "Sekolah",
 		priceIdr: null,
 		priceLabel: "Hubungi kami",
-		tagline: "Penawaran khusus sekolah dan lembaga.",
+		tagline: "Penawaran khusus untuk sekolah dan lembaga.",
 		limits: UNLIMITED,
 		selfServe: false,
 	},
 ];
 
+/** Marketing copy (t_6c7027d6), non-PKP variant. */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
-	note: "Harga per bulan. QRIS via DOKU. Paket Sekolah lewat penawaran (me@fitrafep.com).",
+	note: "Harga per bulan, belum termasuk PPN. Pembayaran QRIS via DOKU. Paket aktif 30 hari sejak pembayaran. Paket Sekolah lewat penawaran: me@fitrafep.com.",
+	fairUse: `Fair use ruang (paket Guru): ${GURU_FAIR_USE} ruang kelas live per bulan kalender WIB, batas teknis ${GURU_ROOM_CAP} ruang per bulan. Setiap ruang yang dibuat dihitung satu.`,
 } as const;
 
 export function planById(id: string | null | undefined): PlanDef | undefined {

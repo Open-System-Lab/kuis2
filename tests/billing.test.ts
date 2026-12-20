@@ -21,8 +21,10 @@ const {
 	handleDokuNotification,
 	markInvoicePaid,
 	dokuConfig,
+	billingStatus,
+	returnUrlFor,
 } = await import("../src/server/billing.ts");
-const { PLANS, GURU_ROOM_CAP, paidPlan, monthStartMs } = await import("../src/core/plans.ts");
+const { PLANS, GURU_ROOM_CAP, GURU_FAIR_USE, paidPlan, monthStartMs } = await import("../src/core/plans.ts");
 const { turnLimitError } = await import("../src/core/turn-limits.ts");
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -85,6 +87,9 @@ test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap, Sekolah quo
 	assert.equal(byId.mandiri!.selfServe, true);
 	assert.equal(byId.guru!.priceIdr, 49000);
 	assert.equal(byId.guru!.limits.monthlyRooms, GURU_ROOM_CAP);
+	assert.equal(GURU_FAIR_USE, 100);
+	assert.equal(GURU_ROOM_CAP, 120);
+	assert.match(byId.guru!.tagline, /fair use 100 ruang/);
 	assert.equal(byId.sekolah!.priceIdr, null);
 	assert.equal(byId.sekolah!.selfServe, false);
 	assert.equal(paidPlan("sekolah"), null);
@@ -254,4 +259,43 @@ test("entitlement acceptance: free blocked at 60/wk and 20/session with message,
 	// Sekolah: quote-only, never self-serve.
 	assert.equal(paidPlan("sekolah"), null);
 	assert.equal(PLANS.find((p) => p.id === "sekolah")!.selfServe, false);
+});
+
+test("checkout return URL, billing status fields (roomsUsed/roomCap/open.expiresAt/open.state), expired invoice mints fresh", async () => {
+	const hostId = makeHost("status@example.com");
+	roomDb().prepare("UPDATE hosts SET plan = 'guru', plan_until = ? WHERE id = ?").run(NOW + 30 * DAY, hostId);
+	roomDb().prepare("INSERT INTO chats (chat_id, host_id, kind, created_at) VALUES ('chat_status_1', ?, 'teaching', ?)").run(hostId, NOW);
+
+	const mock = fakeFetch();
+	const first = await startCheckout(hostId, "guru", CFG, NOW, mock.impl);
+	assert.equal(first.ok, true);
+	if (!first.ok) return;
+	assert.equal(mock.calls.length, 1);
+	// DOKU result page links back to our page with the invoice number.
+	assert.equal(returnUrlFor(first.number, "https://kuis2.fitrafep.com/"), `https://kuis2.fitrafep.com/billing/selesai?number=${first.number}`);
+	assert.match(mock.calls[0]!.body, /"callback_url_result":"https:\/\/kuis2\.fitrafep\.com\/billing\/selesai\?number=OM-/);
+	// The callback URL is inside the signed body/digest.
+	assert.equal(
+		mock.calls[0]!.headers["signature"],
+		dokuSignature(CFG.secret, signatureComponent(CFG.clientId, mock.calls[0]!.headers["request-id"]!, mock.calls[0]!.headers["request-timestamp"]!, DOKU_PAYMENT_TARGET, digestBody(mock.calls[0]!.body))),
+	);
+
+	const live = billingStatus(hostId, CFG, NOW + 1000);
+	assert.equal(live.plan, "guru");
+	assert.equal(live.configured, true);
+	assert.equal(live.roomsUsed, 1);
+	assert.equal(live.roomCap, 120);
+	assert.equal(live.open!.number, first.number);
+	assert.equal(live.open!.expiresAt, NOW + 24 * 60 * 60 * 1000);
+	assert.equal(live.open!.state, "pending");
+
+	// Past the 24 h DOKU window the invoice is expired and cannot be handed back.
+	const later = NOW + 24 * 60 * 60 * 1000 + 1;
+	assert.equal(billingStatus(hostId, CFG, later).open!.state, "expired");
+	const fresh = await startCheckout(hostId, "guru", CFG, later, mock.impl);
+	assert.equal(fresh.ok, true);
+	if (!fresh.ok) return;
+	assert.notEqual(fresh.number, first.number);
+	assert.equal(mock.calls.length, 2);
+	assert.equal(invoiceByNumber(first.number)!.status, "expired");
 });

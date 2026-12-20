@@ -68,7 +68,8 @@ export function PriceTable() {
 					</li>
 				))}
 			</ul>
-			<p className="mt-4 text-xs text-muted-foreground">{PRICE_TABLE_COPY.note}</p>
+			<p className="mt-3 text-xs text-muted-foreground">{PRICE_TABLE_COPY.fairUse}</p>
+			<p className="mt-2 text-xs text-muted-foreground">{PRICE_TABLE_COPY.note}</p>
 		</section>
 	);
 }
