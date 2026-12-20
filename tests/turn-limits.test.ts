@@ -130,7 +130,9 @@ test("host pill: free caps, amber >=80%, red at blocked, credit drops caps", () 
 	// Paid credit > 0: balance alone, caps drop, no amber/red.
 	const credit = turnPillModel(buildTurnUsage(60, 20, 0), 97)!;
 	assert.equal(credit.text, "Kredit 97 giliran");
-	assert.equal(credit.compact, "Kredit 97 giliran");
+	// Phone compact drops "giliran" so the pill clears the 360px header.
+	assert.equal(credit.compact, "Kredit 97");
+	assert.equal(credit.ariaLabel, "Kredit 97 giliran");
 	assert.equal(credit.tone, "normal");
 
 	// Paid unlimited with no credit → nothing to print.

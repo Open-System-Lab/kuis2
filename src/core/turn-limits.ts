@@ -115,7 +115,7 @@ export function turnPillModel(usage: TurnQuota, credit: TurnCredit = usage.credi
 	const c = positiveCredit(credit);
 	if (c > 0) {
 		const text = `Kredit ${c} giliran`;
-		return { text, compact: text, ariaLabel: text, tone: "normal" };
+		return { text, compact: `Kredit ${c}`, ariaLabel: text, tone: "normal" };
 	}
 	const { session, weekly } = usage;
 	if (weekly.limit === null || session.limit === null) return null;
