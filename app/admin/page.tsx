@@ -110,6 +110,20 @@ export default async function AdminPage() {
 				</div>
 			</section>
 
+			<section data-testid="admin-hosts-usage" className="mt-6">
+				<h2 className="text-sm uppercase tracking-widest text-muted-foreground">Hosts · turns this week</h2>
+				<div className={`${card} mt-2`}>
+					{m.hostsUsage.length === 0 ? (
+						<div className={`${row} ${k}`}><span>{dash}</span></div>
+					) : m.hostsUsage.map((h) => (
+						<div key={h.id} data-testid="host-usage" className={row}>
+							<span className={k}>{h.label}</span>
+							<span className="tabular-nums">{h.row ?? dash}</span>
+						</div>
+					))}
+				</div>
+			</section>
+
 			<section data-testid="admin-cost" className="mt-6">
 				<h2 className="text-sm uppercase tracking-widest text-muted-foreground">Cost</h2>
 				<div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">

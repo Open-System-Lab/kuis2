@@ -1,7 +1,8 @@
 /**
  * /admin v1 metrics — first-party, read-only, server-side queries only over
- * the app's own SQLite (rooms.db) + chat JSON files. No PII: counts and
- * averages only (no emails, no guest names, no answers/thinking text).
+ * the app's own SQLite (rooms.db) + chat JSON files. No guest PII: counts and
+ * averages only (no guest names, no answers/thinking text). The per-host
+ * usage rows show host account emails to the admin operator only.
  * Money renders null → "—" until DOKU billing is configured.
  */
 import * as fs from "node:fs";
@@ -9,7 +10,7 @@ import * as path from "node:path";
 import { PATHS } from "../../config.ts";
 import { roomDb, hostEntitlement } from "./rooms.ts";
 import { dokuConfig, dokuReady } from "./billing.ts";
-import { TURN_LIMITS, weekStartMs } from "../core/turn-limits.ts";
+import { buildTurnUsage, TURN_LIMITS, turnUsageRow, weekStartMs } from "../core/turn-limits.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TZ_MS = TURN_LIMITS.tzOffsetMinutes * 60 * 1000;
@@ -109,6 +110,10 @@ export interface AdminMetrics {
 		webhookOk: number | null;
 		webhookFail: number | null;
 	};
+	/** One row per host: the weekly-count sentence the host sees, built by
+	 *  turnUsageRow so pill and dashboard cannot drift. Paid unlimited rows
+	 *  carry no free-cap numbers (null until credit packs emit a balance). */
+	hostsUsage: { id: string; label: string; row: string | null }[];
 	cost: {
 		turnsPerDay: { day: string; n: number }[];
 		tokensPerDay: { day: string; input: number; output: number; chatTurns: number }[];
@@ -195,6 +200,17 @@ export function adminMetrics(now = Date.now()): AdminMetrics {
 	const revenueTodayUsd = live ? revenueTodayIdr / usdIdr : null;
 	const revenue30Usd = live ? revenue30Idr / usdIdr : null;
 
+	// ── Per-host weekly usage row ─────────────────────────────────────────
+	const hostRows = db.prepare(
+		"SELECT h.id AS id, coalesce(nullif(h.email, ''), h.id) AS label, count(t.id) AS n FROM hosts h LEFT JOIN turn_meter t ON t.host_id = h.id AND t.created_at >= ? WHERE h.status = 'active' GROUP BY h.id ORDER BY n DESC, label LIMIT 200",
+	).all(weekStart) as { id?: unknown; label?: unknown; n?: unknown }[];
+	const hostsUsage = hostRows.map((r) => {
+		const id = String(r.id ?? "");
+		const ent = hostEntitlement(id, now);
+		const usage = buildTurnUsage(num(r.n), 0, now, ent.limits);
+		return { id, label: String(r.label ?? id), row: turnUsageRow(usage) };
+	});
+
 	return {
 		now,
 		growth: { signups7, signups30, totalHosts, roomsPerDay, liveSessions },
@@ -203,6 +219,7 @@ export function adminMetrics(now = Date.now()): AdminMetrics {
 			hostsNearWall, sessionsAtSessionCap, avgRoomSize, avgAnswersPerQuestion, rooms24h, questions24h,
 		},
 		money,
+		hostsUsage,
 		cost: {
 			turnsPerDay, tokensPerDay, spendTodayUsd,
 			revenueTodayUsd,

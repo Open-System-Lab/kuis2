@@ -84,6 +84,60 @@ export function turnWallCopy(usage: TurnQuota): TurnWallCopy | null {
 	};
 }
 
+/**
+ * Optional prepaid credit balance on the /api/limits?chatId= payload. Not
+ * emitted yet (credit packs still unbuilt); the paid pill renders only a real
+ * positive number, so nothing paid appears before the billing gate ships.
+ */
+export type TurnCredit = number | null | undefined;
+
+export interface TurnPillModel {
+	/** Full label, ≥640 px: 'Sesi 7/20 · Pekan 23/60' (or 'Kredit 97 giliran'). */
+	text: string;
+	/** Phone label (<640 px) so the pill never wraps next to the room code. */
+	compact: string;
+	ariaLabel: string;
+	tone: "normal" | "amber" | "red";
+}
+
+function positiveCredit(credit: unknown): number {
+	return typeof credit === "number" && Number.isFinite(credit) && credit > 0 ? Math.floor(credit) : 0;
+}
+
+/**
+ * Host header pill: free caps (amber ≥80 % of either, red at blocked) or,
+ * when credits > 0, the balance alone — credits bypass the free caps, so the
+ * caps drop. Null when the payload carries neither (paid unlimited, no credit).
+ */
+export function turnPillModel(usage: TurnQuota, credit?: TurnCredit): TurnPillModel | null {
+	const c = positiveCredit(credit);
+	if (c > 0) {
+		const text = `Kredit ${c} giliran`;
+		return { text, compact: text, ariaLabel: text, tone: "normal" };
+	}
+	const { session, weekly } = usage;
+	if (weekly.limit === null || session.limit === null) return null;
+	const near = weekly.used / weekly.limit >= 0.8 || session.used / session.limit >= 0.8;
+	return {
+		text: `Sesi ${session.used}/${session.limit} · Pekan ${weekly.used}/${weekly.limit}`,
+		compact: `${session.used}/${session.limit} · ${weekly.used}/${weekly.limit}`,
+		ariaLabel: `${session.used} dari ${session.limit} giliran AI di sesi ini · ${weekly.used} dari ${weekly.limit} giliran AI pekan ini · reset ${TURN_LIMITS.resetLabel}`,
+		tone: usage.blocked ? "red" : near ? "amber" : "normal",
+	};
+}
+
+/** Dashboard row per host: '23/60 giliran AI minggu ini · reset Senin 00:00 WIB'
+ * plus ' · Kredit: N giliran' when a positive balance is present. */
+export function turnUsageRow(usage: TurnQuota, credit?: TurnCredit): string | null {
+	const c = positiveCredit(credit);
+	const parts: string[] = [];
+	if (usage.weekly.limit !== null) {
+		parts.push(`${usage.weekly.used}/${usage.weekly.limit} giliran AI minggu ini · reset ${TURN_LIMITS.resetLabel}`);
+	}
+	if (c > 0) parts.push(`Kredit: ${c} giliran`);
+	return parts.length ? parts.join(" · ") : null;
+}
+
 /** Machine-readable refusal message for the 402 turn_limit envelope. */
 export function turnLimitError(usage: TurnQuota): string {
 	return usage.blocked === "week"

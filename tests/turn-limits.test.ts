@@ -10,6 +10,8 @@ import {
 	buildTurnUsage,
 	hasVisibleAssistantReply,
 	turnLimitError,
+	turnPillModel,
+	turnUsageRow,
 	turnWallCopy,
 	weekResetsAt,
 	weekStartMs,
@@ -105,4 +107,43 @@ test("meter counts per host/week and per chat; week rolls over at Monday 00:00 W
 	assert.equal(c2.weekly.used, 60);
 	assert.equal(c2.session.used, 40);
 	assert.equal(c2.blocked, "week");
+});
+
+test("host pill: free caps, amber >=80%, red at blocked, credit drops caps", () => {
+	const ok = turnPillModel(buildTurnUsage(23, 7, 0));
+	assert.ok(ok);
+	assert.equal(ok!.text, "Sesi 7/20 · Pekan 23/60");
+	assert.equal(ok!.tone, "normal");
+	assert.equal(ok!.ariaLabel, "7 dari 20 giliran AI di sesi ini · 23 dari 60 giliran AI pekan ini · reset Senin 00:00 WIB");
+
+	// >= 80% of EITHER cap turns amber (session 16/20, weekly 48/60).
+	assert.equal(turnPillModel(buildTurnUsage(48, 7, 0))!.tone, "amber");
+	assert.equal(turnPillModel(buildTurnUsage(23, 16, 0))!.tone, "amber");
+	assert.equal(turnPillModel(buildTurnUsage(47, 15, 0))!.tone, "normal");
+
+	// Blocked (cap reached) is red, and the numbers are still printed.
+	const red = turnPillModel(buildTurnUsage(60, 7, 0))!;
+	assert.equal(red.tone, "red");
+	assert.equal(red.text, "Sesi 7/20 · Pekan 60/60");
+
+	// Paid credit > 0: balance alone, caps drop, no amber/red.
+	const credit = turnPillModel(buildTurnUsage(60, 20, 0), 97)!;
+	assert.equal(credit.text, "Kredit 97 giliran");
+	assert.equal(credit.compact, "Kredit 97 giliran");
+	assert.equal(credit.tone, "normal");
+
+	// Paid unlimited with no credit → nothing to print.
+	const unlimited = buildTurnUsage(3, 1, 0, { weekly: null, perSession: null });
+	assert.equal(turnPillModel(unlimited), null);
+	assert.equal(turnPillModel(unlimited, 0), null);
+});
+
+test("dashboard row: weekly sentence + reset; credit appended when positive", () => {
+	const free = turnUsageRow(buildTurnUsage(23, 7, 0));
+	assert.equal(free, "23/60 giliran AI minggu ini · reset Senin 00:00 WIB");
+	const withCredit = turnUsageRow(buildTurnUsage(23, 7, 0), 97);
+	assert.equal(withCredit, "23/60 giliran AI minggu ini · reset Senin 00:00 WIB · Kredit: 97 giliran");
+	const unlimited = buildTurnUsage(3, 1, 0, { weekly: null, perSession: null });
+	assert.equal(turnUsageRow(unlimited), null);
+	assert.equal(turnUsageRow(unlimited, 12), "Kredit: 12 giliran");
 });

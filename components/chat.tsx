@@ -12,7 +12,7 @@ import { findSurfaceBoundary } from "./plugin-surface-targets";
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
-import { turnWallCopy, type TurnWallCopy, type TurnQuota } from "@/src/core/turn-limits";
+import { turnPillModel, turnWallCopy, type TurnWallCopy, type TurnQuota } from "@/src/core/turn-limits";
 import { PLANS } from "@/src/core/plans";
 import { CheckoutButton } from "./price-table";
 import { visibleQueuedSteers } from "@/components/session-core";
@@ -288,6 +288,33 @@ export function TurnWall({ copy, checkoutReady = false }: { copy: TurnWallCopy; 
 	);
 }
 
+/** Host-only turn/credit pill, next to the room code. Keyed on the EXPLICIT
+ * room role (not the route): a projected host chat and guest screens share
+ * components, so only role==="host" renders it. Tone is an accent; the
+ * numbers are always printed and the aria-label carries the full sentence. */
+export function TurnCounterPill({ role, usage, credit }: { role?: "host" | "guest" | "projector"; usage: TurnQuota | null; credit?: number | null }) {
+	if (role !== "host" || !usage) return null;
+	const model = turnPillModel(usage, credit);
+	if (!model) return null;
+	return (
+		<span
+			data-testid="turn-pill"
+			data-tone={model.tone}
+			role="status"
+			aria-label={model.ariaLabel}
+			className={cn(
+				"lh-no-drag flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums",
+				model.tone === "red" && "border-red-400/60 bg-red-500/10 text-red-200",
+				model.tone === "amber" && "border-amber-300/60 bg-amber-400/10 text-amber-200",
+				model.tone === "normal" && "border-border/80 text-muted-foreground",
+			)}
+		>
+			<span className="narrow:hidden">{model.text}</span>
+			<span className="hidden narrow:inline">{model.compact}</span>
+		</span>
+	);
+}
+
 /**
  * The teaching session. All chat state lives in useChat; the server persists
  * the canonical transcript after every turn.
@@ -307,7 +334,11 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	roomRole,
 }: {
+	/** Explicit room role from the session page: the turn pill renders only
+	 *  for "host" — never on guest/projected screens. */
+	roomRole?: "host" | "guest" | "projector";
 	chatId: string;
 	title: string;
 	initialMessages: LhMessage[];
@@ -631,13 +662,18 @@ export function Chat({
 	// FREE-PLAN TURN WALL: this room's usage from the same config the server
 	// gate reads. Refetched at mount, when a turn settles, and after an error.
 	const [turnUsage, setTurnUsage] = useState<TurnQuota | null>(null);
+	const [turnCredit, setTurnCredit] = useState<number | null>(null);
 	const [checkoutReady, setCheckoutReady] = useState(false);
 	const refreshTurnUsage = useCallback(() => {
 		void fetch(`/api/limits?chatId=${encodeURIComponent(chatId)}`, { cache: "no-store" })
 			.then((res) => (res.ok ? res.json() : null))
-			.then((data: { usage?: TurnQuota; checkoutReady?: boolean } | null) => {
+			.then((data: { usage?: TurnQuota & { credit?: number | null }; credit?: number | null; checkoutReady?: boolean } | null) => {
 				setCheckoutReady(data?.checkoutReady === true);
 				if (data?.usage) setTurnUsage(data.usage);
+				// Credit packs are not emitted yet; read the balance only when the
+				// payload carries a real positive number (no invented paid state).
+				const credit = data?.usage?.credit ?? data?.credit;
+				setTurnCredit(typeof credit === "number" && Number.isFinite(credit) ? credit : null);
 			})
 			.catch(() => {});
 	}, [chatId]);
@@ -1826,6 +1862,7 @@ export function Chat({
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
 					<RoomPanel chatId={chatId} />
+					<TurnCounterPill role={roomRole} usage={turnUsage} credit={turnCredit} />
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
 				</TopBar>
 
