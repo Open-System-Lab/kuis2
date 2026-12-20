@@ -86,7 +86,8 @@ export function roomDb(): DatabaseSync {
 			status TEXT NOT NULL DEFAULT 'active',
 			plan TEXT NOT NULL DEFAULT 'free',
 			plan_until INTEGER,
-			role TEXT NOT NULL DEFAULT 'host'
+			role TEXT NOT NULL DEFAULT 'host',
+			rooms_limit INTEGER
 		);
 		CREATE TABLE IF NOT EXISTS invoices (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -156,6 +157,7 @@ export function roomDb(): DatabaseSync {
 	try { db.exec("ALTER TABLE hosts ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN plan_until INTEGER"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE hosts ADD COLUMN rooms_limit INTEGER"); } catch { /* already present */ }
 	// Backfill from the newest room-scoped row; rooms older than retention go on
 	// the next sweep. New rooms and activity write the column directly.
 	db.exec(`UPDATE rooms SET last_activity_at = MAX(
@@ -286,11 +288,19 @@ export interface HostEntitlement {
 export function hostEntitlement(hostId: string, now = Date.now()): HostEntitlement {
 	// Env-password break-glass admin has no hosts row and is never metered.
 	if (hostId === "breakglass") return { plan: "free", planUntil: null, role: "admin", limits: UNLIMITED };
-	const r = roomDb().prepare("SELECT plan, plan_until, role FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
+	const r = roomDb().prepare("SELECT plan, plan_until, role, rooms_limit FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
 	const plan = effectivePlan(r?.plan, r?.plan_until, now);
 	const role = typeof r?.role === "string" ? r.role : "host";
 	const until = r?.plan_until === null || r?.plan_until === undefined ? null : Number(r.plan_until);
-	return { plan, planUntil: until, role, limits: role === "admin" ? UNLIMITED : limitsForPlan(plan) };
+	const limits = limitsForPlan(plan);
+	// Per-account rooms_limit overrides the plan's monthly room cap (null = plan default).
+	const override = r?.rooms_limit === null || r?.rooms_limit === undefined ? null : Number(r.rooms_limit);
+	return {
+		plan,
+		planUntil: until,
+		role,
+		limits: role === "admin" ? UNLIMITED : { ...limits, monthlyRooms: override ?? limits.monthlyRooms },
+	};
 }
 
 /** Guru fair-use cap: rooms (= chats, which outlive the 24 h room purge) this calendar month. */

@@ -23,6 +23,7 @@ const {
 	dokuConfig,
 } = await import("../src/server/billing.ts");
 const { PLANS, GURU_ROOM_CAP, paidPlan, monthStartMs } = await import("../src/core/plans.ts");
+const { turnLimitError } = await import("../src/core/turn-limits.ts");
 
 const DAY = 24 * 60 * 60 * 1000;
 const CFG = { clientId: "BRN-TEST", secret: "test-secret", base: "http://doku.test" };
@@ -217,4 +218,40 @@ test("Guru fair-use room cap blocks only when the month's rooms reach the cap; l
 	// Once the paid period lapses, the host is free again (no room cap, 60/20 back).
 	assert.equal(hostEntitlement(hostId, NOW + 11 * DAY).plan, "free");
 	assert.equal(roomQuotaExceeded(hostId, NOW + 11 * DAY), false);
+});
+
+test("entitlement acceptance: free blocked at 60/wk and 20/session with message, mandiri unlimited, plan change effective immediately", () => {
+	const hostId = makeHost("accept@example.com");
+	// Free: 20 turns in one session hits the session gate with a clear message.
+	for (let i = 0; i < 20; i++) recordTurn(hostId, "chat_acc_1", NOW + i);
+	const sess = turnUsageFor(hostId, "chat_acc_1", NOW + 100);
+	assert.equal(sess.blocked, "session");
+	assert.match(turnLimitError(sess), /20\/20/);
+	// Spread to 60 in the week across sessions → weekly gate with a clear message.
+	for (let i = 0; i < 40; i++) recordTurn(hostId, "chat_acc_2", NOW + 1000 + i);
+	const week = turnUsageFor(hostId, "chat_acc_3", NOW + 5000);
+	assert.equal(week.weekly.used, 60);
+	assert.equal(week.blocked, "week");
+	assert.match(turnLimitError(week), /60\/60/);
+
+	// Plan change (mandiri) takes effect on the very next check — no restart/cache.
+	roomDb().prepare("UPDATE hosts SET plan = 'mandiri', plan_until = ? WHERE id = ?").run(NOW + 30 * DAY, hostId);
+	assert.equal(hostEntitlement(hostId, NOW + 5001).plan, "mandiri");
+	assert.equal(turnUsageFor(hostId, "chat_acc_3", NOW + 5001).blocked, null);
+	// Downgrade back to free is immediate too.
+	roomDb().prepare("UPDATE hosts SET plan = 'free', plan_until = NULL WHERE id = ?").run(hostId);
+	assert.equal(turnUsageFor(hostId, "chat_acc_3", NOW + 5002).blocked, "week");
+
+	// Guru: rooms_limit override tightens the monthly room cap; 120 default hard cap.
+	roomDb().prepare("UPDATE hosts SET plan = 'guru', plan_until = ?, rooms_limit = 2 WHERE id = ?").run(NOW + 30 * DAY, hostId);
+	assert.equal(hostEntitlement(hostId, NOW + 5003).limits.monthlyRooms, 2);
+	const ins = roomDb().prepare("INSERT INTO chats (chat_id, host_id, kind, created_at) VALUES (?, ?, 'teaching', ?)");
+	ins.run("chat_acc_r1", hostId, NOW);
+	ins.run("chat_acc_r2", hostId, NOW);
+	assert.equal(roomQuotaExceeded(hostId, NOW + 5004), true);
+	roomDb().prepare("UPDATE hosts SET rooms_limit = 3 WHERE id = ?").run(hostId);
+	assert.equal(roomQuotaExceeded(hostId, NOW + 5005), false);
+	// Sekolah: quote-only, never self-serve.
+	assert.equal(paidPlan("sekolah"), null);
+	assert.equal(PLANS.find((p) => p.id === "sekolah")!.selfServe, false);
 });
