@@ -56,7 +56,7 @@ import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } fr
 import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
 import { chatOwnership, getRoomByChat, touchRoomActivityByChat } from "./rooms.ts";
-import { recordTurn, turnUsageFor } from "./turn-limits.ts";
+import { meterTurn, turnUsageFor } from "./turn-limits.ts";
 import { hasVisibleAssistantReply, turnLimitError } from "../core/turn-limits.ts";
 import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "../core/native-messages.ts";
 import { samePluginQuestionOccurrence } from "../core/plugin-questions.ts";
@@ -906,7 +906,7 @@ export async function handleChatInput(
 				const admittedMessages = turnMessages.filter((message) => !tentativeSideIds.has((message as LhMessage).id) || admittedSideIds.has((message as LhMessage).id));
 				const stamped = persistTurn(stores.chatStore, chatId, persistBaseCount, admittedMessages, isAborted);
 				// One user-visible assistant reply = one giliran (counts handoff/auto turns too).
-				if (hasVisibleAssistantReply(stamped)) recordTurn(meterHostId, chatId);
+				if (hasVisibleAssistantReply(stamped)) meterTurn(meterHostId, chatId);
 				// The host turn landed in the record: bump the room's 24 h clock again.
 				try { touchRoomActivityByChat(chatId); } catch { /* never fail a settled turn on bookkeeping */ }
 				noteSteersDurable(chatId, stores.chatStore.getChat(chatId)?.messages ?? stamped);

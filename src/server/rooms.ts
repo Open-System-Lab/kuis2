@@ -149,6 +149,15 @@ export function roomDb(): DatabaseSync {
 		);
 		CREATE INDEX IF NOT EXISTS turn_meter_host ON turn_meter (host_id, created_at);
 		CREATE INDEX IF NOT EXISTS turn_meter_chat ON turn_meter (chat_id);
+		CREATE TABLE IF NOT EXISTS credit_ledger (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			host_id TEXT NOT NULL,
+			delta INTEGER NOT NULL,
+			reason TEXT NOT NULL DEFAULT '',
+			ref TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS credit_ledger_host ON credit_ledger (host_id);
 		CREATE TABLE IF NOT EXISTS billing_events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			number TEXT NOT NULL,

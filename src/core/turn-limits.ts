@@ -23,6 +23,8 @@ export interface TurnLimitConfig {
 export interface TurnQuota {
 	weekly: { used: number; limit: number | null };
 	session: { used: number; limit: number | null };
+	/** Remaining prepaid turns for the host (credit ledger balance, >= 0). */
+	credit: number;
 	blocked: TurnLimitScope | null;
 	resetsAt: number;
 }
@@ -53,16 +55,20 @@ export function buildTurnUsage(
 	sessionUsed: number,
 	now: number,
 	limits: TurnLimitConfig = TURN_LIMITS,
+	credit = 0,
 ): TurnQuota {
 	const weekly = { used: weeklyUsed, limit: limits.weekly };
 	const session = { used: sessionUsed, limit: limits.perSession };
-	const blocked: TurnLimitScope | null =
+	const balance = typeof credit === "number" && Number.isFinite(credit) && credit > 0 ? Math.floor(credit) : 0;
+	const blockedFree: TurnLimitScope | null =
 		limits.weekly !== null && weeklyUsed >= limits.weekly
 			? "week"
 			: limits.perSession !== null && sessionUsed >= limits.perSession
 				? "session"
 				: null;
-	return { weekly, session, blocked, resetsAt: weekResetsAt(now) };
+	// Prepaid credits bypass both free caps: a positive balance never blocks.
+	const blocked = balance > 0 ? null : blockedFree;
+	return { weekly, session, credit: balance, blocked, resetsAt: weekResetsAt(now) };
 }
 
 /** Landing copy (login/signup) derived from the same config. */
@@ -84,11 +90,7 @@ export function turnWallCopy(usage: TurnQuota): TurnWallCopy | null {
 	};
 }
 
-/**
- * Optional prepaid credit balance on the /api/limits?chatId= payload. Not
- * emitted yet (credit packs still unbuilt); the paid pill renders only a real
- * positive number, so nothing paid appears before the billing gate ships.
- */
+/** Prepaid credit balance carried on the /api/limits?chatId= payload (usage.credit). */
 export type TurnCredit = number | null | undefined;
 
 export interface TurnPillModel {
@@ -109,7 +111,7 @@ function positiveCredit(credit: unknown): number {
  * when credits > 0, the balance alone — credits bypass the free caps, so the
  * caps drop. Null when the payload carries neither (paid unlimited, no credit).
  */
-export function turnPillModel(usage: TurnQuota, credit?: TurnCredit): TurnPillModel | null {
+export function turnPillModel(usage: TurnQuota, credit: TurnCredit = usage.credit): TurnPillModel | null {
 	const c = positiveCredit(credit);
 	if (c > 0) {
 		const text = `Kredit ${c} giliran`;
@@ -128,7 +130,7 @@ export function turnPillModel(usage: TurnQuota, credit?: TurnCredit): TurnPillMo
 
 /** Dashboard row per host: '23/60 giliran AI minggu ini · reset Senin 00:00 WIB'
  * plus ' · Kredit: N giliran' when a positive balance is present. */
-export function turnUsageRow(usage: TurnQuota, credit?: TurnCredit): string | null {
+export function turnUsageRow(usage: TurnQuota, credit: TurnCredit = usage.credit): string | null {
 	const c = positiveCredit(credit);
 	const parts: string[] = [];
 	if (usage.weekly.limit !== null) {

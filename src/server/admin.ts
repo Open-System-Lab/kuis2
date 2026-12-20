@@ -11,6 +11,7 @@ import { PATHS } from "../../config.ts";
 import { roomDb, hostEntitlement } from "./rooms.ts";
 import { dokuConfig, dokuReady } from "./billing.ts";
 import { buildTurnUsage, TURN_LIMITS, turnUsageRow, weekStartMs } from "../core/turn-limits.ts";
+import { hostCreditBalance } from "./turn-limits.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TZ_MS = TURN_LIMITS.tzOffsetMinutes * 60 * 1000;
@@ -207,7 +208,7 @@ export function adminMetrics(now = Date.now()): AdminMetrics {
 	const hostsUsage = hostRows.map((r) => {
 		const id = String(r.id ?? "");
 		const ent = hostEntitlement(id, now);
-		const usage = buildTurnUsage(num(r.n), 0, now, ent.limits);
+		const usage = buildTurnUsage(num(r.n), 0, now, ent.limits, hostCreditBalance(id));
 		return { id, label: String(r.label ?? id), row: turnUsageRow(usage) };
 	});
 
