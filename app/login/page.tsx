@@ -70,7 +70,6 @@ export default function LoginPage() {
 				<p className="mt-4 text-sm text-muted-foreground">
 					No account? <Link href="/signup" className="text-foreground underline underline-offset-2">Create one</Link>
 				</p>
-				<p className="mt-3 text-xs text-muted-foreground">Admin break-glass: leave email blank and use the server host password.</p>
 			</form>
 			<LegalFooter />
 		</main>

@@ -8,7 +8,7 @@ export default function PrivasiPage() {
 		<main className="mx-auto min-h-dvh max-w-2xl bg-background px-6 py-10 text-foreground">
 			<article className="space-y-3 text-sm leading-relaxed">
 				<h1 className="font-title text-3xl tracking-tight">Privasi</h1>
-				<p className="text-muted-foreground">Terakhir diperbarui: 19 Desember 2026</p>
+				<p className="text-muted-foreground">Terakhir diperbarui: 20 Desember 2026</p>
 
 				<p>
 					<strong>Pengelola data.</strong> OpenMastery dikelola secara mandiri di Indonesia. Untuk semua
@@ -37,7 +37,7 @@ export default function PrivasiPage() {
 
 				<h2 className="pt-2 text-base font-semibold">Berapa lama disimpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
-					<li>Data jawaban siswa: dihapus setelah tidak diperlukan untuk sesi.</li>
+					<li>Data jawaban siswa: dihapus otomatis 24 jam setelah aktivitas terakhir ruang.</li>
 					<li>Riwayat pelajaran guru: disimpan selama akun aktif.</li>
 					<li>Akun: disimpan sampai Anda menghapusnya.</li>
 				</ul>

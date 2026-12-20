@@ -9,7 +9,7 @@ export const TURN_LIMITS = {
 	perSession: 20,
 	// Weekly reset is Monday 00:00 WIB (UTC+7, no DST).
 	tzOffsetMinutes: 7 * 60,
-	resetLabel: "Monday 00:00 WIB",
+	resetLabel: "Senin 00:00 WIB",
 } as const;
 
 export type TurnLimitScope = "week" | "session";
@@ -52,28 +52,28 @@ export function buildTurnUsage(weeklyUsed: number, sessionUsed: number, now: num
 
 /** Landing copy (login/signup) derived from the same config. */
 export const FREE_PLAN_COPY =
-	`Free plan: ${TURN_LIMITS.weekly} turns per week · ${TURN_LIMITS.perSession} per session. Weekly reset ${TURN_LIMITS.resetLabel}.`;
+	`Gratis: ${TURN_LIMITS.weekly} giliran AI/minggu · ${TURN_LIMITS.perSession} per sesi. Reset ${TURN_LIMITS.resetLabel}.`;
 
 /** In-room upgrade wall copy with the live counters (60/60, 20/20). */
 export function turnWallCopy(usage: TurnQuota): TurnWallCopy | null {
 	if (!usage.blocked) return null;
 	if (usage.blocked === "week") {
 		return {
-			title: `Weekly limit reached — ${usage.weekly.used}/${usage.weekly.limit}`,
-			body: `Free plan: ${usage.weekly.used}/${usage.weekly.limit} turns this week. Resets ${TURN_LIMITS.resetLabel}.`,
+			title: `Batas mingguan tercapai — ${usage.weekly.used}/${usage.weekly.limit}`,
+			body: `Gratis: ${usage.weekly.used}/${usage.weekly.limit} giliran AI minggu ini. Reset ${TURN_LIMITS.resetLabel}.`,
 		};
 	}
 	return {
-		title: `Session limit reached — ${usage.session.used}/${usage.session.limit}`,
-		body: `Free plan: ${usage.session.used}/${usage.session.limit} turns in this session. Start a new session to keep going.`,
+		title: `Batas sesi tercapai — ${usage.session.used}/${usage.session.limit}`,
+		body: `Gratis: ${usage.session.used}/${usage.session.limit} giliran AI di sesi ini. Mulai sesi baru untuk lanjut.`,
 	};
 }
 
 /** Machine-readable refusal message for the 402 turn_limit envelope. */
 export function turnLimitError(usage: TurnQuota): string {
 	return usage.blocked === "week"
-		? `Weekly free limit reached (${usage.weekly.used}/${usage.weekly.limit} turns). Resets ${TURN_LIMITS.resetLabel}.`
-		: `Session free limit reached (${usage.session.used}/${usage.session.limit} turns). Start a new session to continue.`;
+		? `Batas gratis mingguan tercapai (${usage.weekly.used}/${usage.weekly.limit} giliran). Reset ${TURN_LIMITS.resetLabel}.`
+		: `Batas gratis sesi tercapai (${usage.session.used}/${usage.session.limit} giliran). Mulai sesi baru untuk lanjut.`;
 }
 
 /** ONE turn = ONE user-visible assistant reply: any persisted assistant

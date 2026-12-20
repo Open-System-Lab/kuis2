@@ -25,10 +25,9 @@ const DAY = 24 * 60 * 60 * 1000;
 test("single config: 60/week, 20/session, Monday 00:00 WIB reset", () => {
 	assert.equal(TURN_LIMITS.weekly, 60);
 	assert.equal(TURN_LIMITS.perSession, 20);
-	assert.equal(TURN_LIMITS.resetLabel, "Monday 00:00 WIB");
-	assert.match(FREE_PLAN_COPY, /60 turns per week/);
-	assert.match(FREE_PLAN_COPY, /20 per session/);
-	assert.match(FREE_PLAN_COPY, /Monday 00:00 WIB/);
+	assert.equal(TURN_LIMITS.resetLabel, "Senin 00:00 WIB");
+	assert.match(FREE_PLAN_COPY, /60 giliran AI\/minggu · 20 per sesi/);
+	assert.match(FREE_PLAN_COPY, /Senin 00:00 WIB/);
 });
 
 test("week starts Monday 00:00 WIB (Sunday 17:00 UTC)", () => {
