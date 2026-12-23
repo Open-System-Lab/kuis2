@@ -97,14 +97,14 @@ test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap, Sekolah quo
 	assert.equal(paidPlan("guru")?.priceIdr, 49000);
 });
 
-test("SHOW_SEKOLAH off hides Sekolah row + quote sentence; public copy has no ruang number", () => {
-	const off = publicPlans(false).map((p) => p.id);
+test("SHOW_SEKOLAH off by default: Sekolah stays dormant, never in public copy; no ruang number", () => {
+	assert.equal(process.env.SHOW_SEKOLAH, undefined);
+	const off = publicPlans().map((p) => p.id);
 	assert.ok(!off.includes("sekolah"));
 	assert.ok(publicPlans(true).some((p) => p.id === "sekolah"));
-	const copyOff = JSON.stringify(publicPriceCopy(false));
-	assert.doesNotMatch(copyOff, /Sekolah|sekolah/);
-	assert.match(JSON.stringify(publicPriceCopy(true)), /Sekolah/);
-	const allOff = JSON.stringify(publicPlans(false)) + copyOff;
+	const copy = JSON.stringify(publicPriceCopy());
+	assert.doesNotMatch(copy, /Sekolah|sekolah/);
+	const allOff = JSON.stringify(publicPlans()) + copy;
 	assert.doesNotMatch(allOff, /\d+\s*ruang/i);
 	assert.doesNotMatch(allOff, /ruang per bulan/i);
 });

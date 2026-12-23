@@ -9,7 +9,7 @@ interface Status {
 	open: { number: string; state: string } | null;
 }
 
-const PLAN_NAMES: Record<string, string> = { free: "Gratis", mandiri: "Mandiri", guru: "Guru", sekolah: "Sekolah" };
+const PLAN_NAMES: Record<string, string> = { free: "Gratis", mandiri: "Mandiri", guru: "Guru" };
 
 /** DOKU result-page return target: polls /api/billing until paid or the invoice expires. */
 export function BillingSelesai({ number }: { number: string }) {

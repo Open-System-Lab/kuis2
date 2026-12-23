@@ -28,13 +28,7 @@ export async function beginCheckout(plan: string): Promise<void> {
 export function CheckoutButton({ plan, className }: { plan: PlanDef; className?: string }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
-	if (!plan.selfServe) {
-		return plan.id === "sekolah" ? (
-			<a href="mailto:me@fitrafep.com?subject=Paket%20Sekolah%20OpenMastery" className={className ?? "text-sm text-foreground underline underline-offset-2"}>
-				Hubungi kami
-			</a>
-		) : null;
-	}
+	if (!plan.selfServe) return null;
 	return (
 		<span className="inline-flex flex-col items-start gap-1">
 			<button
@@ -67,7 +61,7 @@ export function PriceTable() {
 			.then((payload: PricePayload | null) => setData(payload))
 			.catch(() => {});
 	}, []);
-	// Server decides which plans/copy are public (SHOW_SEKOLAH flag) and checkoutReady.
+	// Server sends only public plans/copy (Sekolah never reaches the client) + checkoutReady.
 	if (!data?.checkoutReady || !data.plans || !data.priceCopy) return null;
 	const plans = data.plans;
 	const copy = data.priceCopy;
@@ -83,7 +77,6 @@ export function PriceTable() {
 						</div>
 						<p className="text-xs text-muted-foreground">{plan.tagline}</p>
 						{plan.selfServe && <CheckoutButton plan={plan} className="mt-1 min-h-9 self-start rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50" />}
-						{plan.id === "sekolah" && <CheckoutButton plan={plan} className="mt-1 self-start text-sm text-foreground underline underline-offset-2" />}
 					</li>
 				))}
 			</ul>

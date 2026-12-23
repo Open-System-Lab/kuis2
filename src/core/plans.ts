@@ -82,12 +82,10 @@ export const PLANS: readonly PlanDef[] = [
 ];
 
 /** Marketing copy (t_6c7027d6), non-PKP variant. No numeric room cap until
- * PKP/cap is decided (t_e1a5ad8e); Sekolah sentence is appended only when the
- * SHOW_SEKOLAH flag is on. */
+ * PKP/cap is decided (t_e1a5ad8e). Sekolah is dropped from all public copy. */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
 	note: "Paket aktif 30 hari sejak pembayaran.",
-	sekolahNote: "Paket Sekolah lewat penawaran: me@fitrafep.com.",
 	fairUse: "Fair use ruang kelas live (paket Guru) dihitung per ruang yang dibuat, per bulan kalender WIB.",
 } as const;
 
@@ -101,10 +99,9 @@ export function publicPlans(showSekolah = sekolahEnabled()): readonly PlanDef[] 
 	return showSekolah ? PLANS : PLANS.filter((p) => p.id !== "sekolah");
 }
 
-/** Price-table copy with the Sekolah sentence only when flagged on. */
-export function publicPriceCopy(showSekolah = sekolahEnabled()) {
-	const { sekolahNote, ...base } = PRICE_TABLE_COPY;
-	return showSekolah ? { ...base, note: `${base.note} ${sekolahNote}` } : base;
+/** Public price-table copy. The Sekolah quote note is not emitted. */
+export function publicPriceCopy() {
+	return PRICE_TABLE_COPY;
 }
 
 export function planById(id: string | null | undefined): PlanDef | undefined {
