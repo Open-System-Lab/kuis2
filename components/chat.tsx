@@ -13,7 +13,7 @@ import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
 import { turnPillModel, turnWallCopy, type TurnWallCopy, type TurnQuota } from "@/src/core/turn-limits";
-import { PLANS } from "@/src/core/plans";
+import type { PlanDef } from "@/src/core/plans";
 import { CheckoutButton } from "./price-table";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -272,14 +272,14 @@ export function PendingTurnIndicator({ evaluating }: { evaluating: boolean }) {
 }
 
 /** In-room upgrade wall: copy + counters from the single turn-limits config. */
-export function TurnWall({ copy, checkoutReady = false }: { copy: TurnWallCopy; checkoutReady?: boolean }) {
+export function TurnWall({ copy, checkoutReady = false, plans = [] }: { copy: TurnWallCopy; checkoutReady?: boolean; plans?: readonly PlanDef[] }) {
 	return (
 		<div data-testid="turn-wall" role="status" className="flex flex-col gap-1 px-4 py-3 text-sm">
 			<p className="font-medium text-foreground">{copy.title}</p>
 			<p className="text-muted-foreground">{copy.body}</p>
 			{checkoutReady && (
 				<div className="mt-1 flex flex-wrap gap-2">
-					{PLANS.filter((plan) => plan.selfServe).map((plan) => (
+					{plans.filter((plan) => plan.selfServe).map((plan) => (
 						<CheckoutButton key={plan.id} plan={plan} className="min-h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50" />
 					))}
 				</div>
@@ -664,11 +664,13 @@ export function Chat({
 	const [turnUsage, setTurnUsage] = useState<TurnQuota | null>(null);
 	const [turnCredit, setTurnCredit] = useState<number | null>(null);
 	const [checkoutReady, setCheckoutReady] = useState(false);
+	const [plans, setPlans] = useState<readonly PlanDef[]>([]);
 	const refreshTurnUsage = useCallback(() => {
 		void fetch(`/api/limits?chatId=${encodeURIComponent(chatId)}`, { cache: "no-store" })
 			.then((res) => (res.ok ? res.json() : null))
-			.then((data: { usage?: TurnQuota & { credit?: number | null }; credit?: number | null; checkoutReady?: boolean } | null) => {
+			.then((data: { usage?: TurnQuota & { credit?: number | null }; credit?: number | null; checkoutReady?: boolean; plans?: PlanDef[] } | null) => {
 				setCheckoutReady(data?.checkoutReady === true);
+				setPlans(data?.plans ?? []);
 				if (data?.usage) setTurnUsage(data.usage);
 				// Credit packs are not emitted yet; read the balance only when the
 				// payload carries a real positive number (no invented paid state).
@@ -2159,7 +2161,7 @@ export function Chat({
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
 					statsPortalHostRef={sessionFindScopeRef}
-					turnWall={turnWall && (pending || activeProblem) ? <TurnWall copy={turnWall} checkoutReady={checkoutReady} /> : undefined}
+					turnWall={turnWall && (pending || activeProblem) ? <TurnWall copy={turnWall} checkoutReady={checkoutReady} plans={plans} /> : undefined}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
@@ -2232,7 +2234,7 @@ export function Chat({
 					}
 					composer={
 						turnWall ? (
-							<TurnWall copy={turnWall} checkoutReady={checkoutReady} />
+							<TurnWall copy={turnWall} checkoutReady={checkoutReady} plans={plans} />
 						) : (
 						<ChatSessionComposer
 							// Stop aborts ANY in-flight turn (stream-reattach wave): the
