@@ -275,7 +275,8 @@ export function resolveGoogleHost(input: { googleSub: string; email: string; dis
 	if (bySub) {
 		const host = rowToHost(bySub);
 		if (host.status !== "active") return { ok: false, status: 403, error: "Account is not active" };
-		return { ok: true, host: hostView(host), created: false };
+		if (isAdminEmail(host.email)) grantAdmin(host.id);
+		return { ok: true, host: hostById(host.id)!, created: false };
 	}
 	const byEmail = hostByEmail(email);
 	if (byEmail) {
@@ -284,7 +285,7 @@ export function resolveGoogleHost(input: { googleSub: string; email: string; dis
 			return { ok: false, status: 409, error: "This email is already linked to a different Google account" };
 		}
 		if (!byEmail.google_sub) roomDb().prepare("UPDATE hosts SET google_sub = ? WHERE id = ? AND COALESCE(google_sub, '') = ''").run(googleSub, byEmail.id);
-		if (isAdminEmail(email)) roomDb().prepare("UPDATE hosts SET role = 'admin' WHERE id = ? AND role != 'admin'").run(byEmail.id);
+		if (isAdminEmail(email)) grantAdmin(byEmail.id);
 		return { ok: true, host: hostById(byEmail.id)!, created: false };
 	}
 	const displayName = (input.displayName?.trim() || email.split("@")[0] || "Host").slice(0, 80);
@@ -298,12 +299,15 @@ export function resolveGoogleHost(input: { googleSub: string; email: string; dis
 		if (/UNIQUE/i.test(msg)) return { ok: false, status: 409, error: "An account with this email already exists" };
 		return { ok: false, status: 500, error: "Could not create account" };
 	}
-	if (admin) {
-		// Legacy sessions predate accounts and sit under 'breakglass'; the admin's first Google login adopts them.
-		roomDb().prepare("UPDATE chats SET host_id = ? WHERE host_id = 'breakglass'").run(id);
-		roomDb().prepare("UPDATE rooms SET host_id = ? WHERE host_id = 'breakglass'").run(id);
-	}
+	if (admin) grantAdmin(id);
 	return { ok: true, host: hostById(id)!, created: true };
+}
+
+/** ADMIN_EMAILS host: role=admin plus legacy breakglass-owned sessions adopted on Google login. */
+function grantAdmin(hostId: string): void {
+	roomDb().prepare("UPDATE hosts SET role = 'admin' WHERE id = ? AND role != 'admin'").run(hostId);
+	roomDb().prepare("UPDATE chats SET host_id = ? WHERE host_id = 'breakglass'").run(hostId);
+	roomDb().prepare("UPDATE rooms SET host_id = ? WHERE host_id = 'breakglass'").run(hostId);
 }
 
 export interface ChatOwner { hostId: string; kind: "teaching" | "practice" }

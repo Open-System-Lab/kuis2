@@ -20,10 +20,15 @@ describe("public legal pages (AGPL source offer)", () => {
 		assert.match(readFileSync(new URL("../app/login/page.tsx", import.meta.url), "utf8"), /<LegalFooter \/>/);
 		assert.equal(existsSync(new URL("../app/signup/page.tsx", import.meta.url)), false);
 		const { GET } = await import("../app/signup/route.ts");
-		const res = GET(new Request("https://kuis2.fitrafep.com/signup?next=%2Fchat%2Fabc"));
-		assert.equal(res.status, 302);
-		assert.equal(res.headers.get("location"), "https://kuis2.fitrafep.com/login?next=%2Fchat%2Fabc");
-		assert.equal(GET(new Request("https://kuis2.fitrafep.com/signup?next=//evil.example")).headers.get("location"), "https://kuis2.fitrafep.com/login");
+		process.env.KUIS2_PUBLIC_URL = "https://kuis2.fitrafep.com";
+		try {
+			const res = GET(new Request("https://kuis2.fitrafep.com/signup?next=%2Fchat%2Fabc"));
+			assert.equal(res.status, 302);
+			assert.equal(res.headers.get("location"), "https://kuis2.fitrafep.com/login?next=%2Fchat%2Fabc");
+			assert.equal(GET(new Request("https://kuis2.fitrafep.com/signup?next=//evil.example")).headers.get("location"), "https://kuis2.fitrafep.com/login");
+		} finally {
+			delete process.env.KUIS2_PUBLIC_URL;
+		}
 	});
 
 	it("/source serves the gzip tarball, or 503 when not built", async () => {
