@@ -16,8 +16,8 @@ export default function KetentuanPage() {
 				</p>
 
 				<p>
-					<strong>Akun.</strong> Akun guru hanya untuk pengguna berusia 18 tahun ke atas dengan email yang valid. Satu
-					akun untuk satu orang; jaga kerahasiaan kata sandi.
+					<strong>Akun.</strong> Akun guru hanya untuk pengguna berusia 18 tahun ke atas dengan akun Google yang valid.
+					Satu akun untuk satu orang.
 				</p>
 
 				<p>

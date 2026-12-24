@@ -18,18 +18,16 @@ export default function PrivasiPage() {
 				<h2 className="pt-2 text-base font-semibold">Data yang kami simpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
 					<li>
-						Akun guru: email, nama (jika masuk dengan Google), kata sandi (disimpan sebagai hash; hanya jika masuk
-						dengan email), dan riwayat pelajaran — pertanyaan serta penjelasan yang tersimpan di akun Anda.
+						Akun guru: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
+						yang tersimpan di akun Anda.
 					</li>
 					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan yang diketik siswa.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
 				<p>
-					<strong>Masuk dengan Google.</strong> Akun guru dapat dibuat dengan email dan kata sandi, atau dengan akun
-					Google. Jika Anda masuk dengan Google, Google mengirimkan nama dan alamat email Anda kepada kami untuk
-					membuat atau menautkan akun. Pemrosesan oleh Google tunduk pada kebijakan privasi Google dan dapat terjadi
-					di luar Indonesia. Kata sandi hanya disimpan jika Anda memakai login email. Data siswa tidak dikirim ke
-					Google.
+					<strong>Masuk dengan Google.</strong> Akun guru dibuat dengan akun Google. Jika Anda masuk dengan Google,
+					Google mengirimkan nama dan alamat email Anda kepada kami untuk membuat akun. Pemrosesan oleh Google tunduk
+					pada kebijakan privasi Google dan dapat terjadi di luar Indonesia. Data siswa tidak dikirim ke Google.
 				</p>
 
 				<h2 className="pt-2 text-base font-semibold">Cara data dipakai</h2>
