@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hashPassword, loginCookie } from "@/src/server/room-auth";
-import { createHost, hostById, normalizeEmail } from "@/src/server";
+import { createHost, hostByEmail, hostById, normalizeEmail } from "@/src/server";
 
 const attempts = new Map<string, { n: number; reset: number }>();
 
@@ -28,6 +28,13 @@ export async function POST(req: Request) {
 	});
 	if (!result.ok) {
 		if (result.status === 409) {
+			const existing = hostByEmail(email);
+			if (existing && !existing.password_hash) {
+				return NextResponse.json(
+					{ error: 'Email ini sudah terdaftar lewat Google. Masuk dengan Google, atau pakai email lain.' },
+					{ status: 409 },
+				);
+			}
 			const b = bucket && bucket.reset > now ? bucket : { n: 0, reset: now + 5 * 60 * 1000 };
 			b.n += 1;
 			attempts.set(ip, b);

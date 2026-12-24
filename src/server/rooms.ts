@@ -80,8 +80,9 @@ export function roomDb(): DatabaseSync {
 		CREATE TABLE IF NOT EXISTS hosts (
 			id TEXT PRIMARY KEY,
 			email TEXT NOT NULL UNIQUE,
-			password_hash TEXT NOT NULL,
+			password_hash TEXT NOT NULL DEFAULT '',
 			display_name TEXT NOT NULL,
+			google_sub TEXT,
 			created_at INTEGER NOT NULL,
 			status TEXT NOT NULL DEFAULT 'active',
 			plan TEXT NOT NULL DEFAULT 'free',
@@ -175,6 +176,9 @@ export function roomDb(): DatabaseSync {
 	try { db.exec("ALTER TABLE hosts ADD COLUMN plan_until INTEGER"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN rooms_limit INTEGER"); } catch { /* already present */ }
+	// Google-only accounts store password_hash = '' (the legacy NOT NULL column is not rebuilt); blank = no password.
+	try { db.exec("ALTER TABLE hosts ADD COLUMN google_sub TEXT"); } catch { /* already present */ }
+	db.exec("CREATE UNIQUE INDEX IF NOT EXISTS hosts_google_sub ON hosts (google_sub) WHERE google_sub IS NOT NULL AND google_sub != ''");
 	// Backfill from the newest room-scoped row; rooms older than retention go on
 	// the next sweep. New rooms and activity write the column directly.
 	db.exec(`UPDATE rooms SET last_activity_at = MAX(
@@ -208,6 +212,7 @@ export interface HostRow {
 	id: string;
 	email: string;
 	password_hash: string;
+	google_sub: string;
 	display_name: string;
 	created_at: number;
 	status: string;
@@ -217,8 +222,8 @@ export interface HostView { id: string; email: string; displayName: string; crea
 
 function rowToHost(r: Record<string, unknown>): HostRow {
 	return {
-		id: String(r.id), email: String(r.email), password_hash: String(r.password_hash),
-		display_name: String(r.display_name), created_at: Number(r.created_at), status: String(r.status),
+		id: String(r.id), email: String(r.email), password_hash: String(r.password_hash ?? ""),
+		google_sub: String(r.google_sub ?? ""), display_name: String(r.display_name), created_at: Number(r.created_at), status: String(r.status),
 	};
 }
 function hostView(h: HostRow): HostView {
@@ -242,6 +247,46 @@ export function hostByEmail(rawEmail: unknown): HostRow | null {
 	if (!email) return null;
 	const r = roomDb().prepare("SELECT * FROM hosts WHERE email = ?").get(email) as Record<string, unknown> | undefined;
 	return r ? rowToHost(r) : null;
+}
+
+/**
+ * Google sign-in: match by Google sub first, then link an existing host row
+ * by verified email, else create a password-less host row. Only host rows are
+ * touched — guest/room tables are never read or written here.
+ */
+export function resolveGoogleHost(input: { googleSub: string; email: string; displayName?: string }):
+	| { ok: true; host: HostView; created: boolean }
+	| { ok: false; status: number; error: string } {
+	const googleSub = input.googleSub.trim();
+	const email = normalizeEmail(input.email);
+	if (!googleSub || googleSub.length > 255) return { ok: false, status: 400, error: "Invalid Google account" };
+	if (!email) return { ok: false, status: 400, error: "Google account has no usable email" };
+	const bySub = roomDb().prepare("SELECT * FROM hosts WHERE google_sub = ?").get(googleSub) as Record<string, unknown> | undefined;
+	if (bySub) {
+		const host = rowToHost(bySub);
+		if (host.status !== "active") return { ok: false, status: 403, error: "Account is not active" };
+		return { ok: true, host: hostView(host), created: false };
+	}
+	const byEmail = hostByEmail(email);
+	if (byEmail) {
+		if (byEmail.status !== "active") return { ok: false, status: 403, error: "Account is not active" };
+		if (byEmail.google_sub && byEmail.google_sub !== googleSub) {
+			return { ok: false, status: 409, error: "This email is already linked to a different Google account" };
+		}
+		if (!byEmail.google_sub) roomDb().prepare("UPDATE hosts SET google_sub = ? WHERE id = ? AND COALESCE(google_sub, '') = ''").run(googleSub, byEmail.id);
+		return { ok: true, host: hostById(byEmail.id)!, created: false };
+	}
+	const displayName = (input.displayName?.trim() || email.split("@")[0] || "Host").slice(0, 80);
+	const id = `host_${randomBytes(8).toString("hex")}`;
+	try {
+		roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status, google_sub) VALUES (?, ?, '', ?, ?, 'active', ?)")
+			.run(id, email, displayName, Date.now(), googleSub);
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		if (/UNIQUE/i.test(msg)) return { ok: false, status: 409, error: "An account with this email already exists" };
+		return { ok: false, status: 500, error: "Could not create account" };
+	}
+	return { ok: true, host: hostById(id)!, created: true };
 }
 
 export function createHost(input: { email: string; passwordHash: string; displayName?: string }):

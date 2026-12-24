@@ -106,6 +106,8 @@ export function isPublicPath(pathname: string): boolean {
 	// Login-page proof clips + posters (static, no data).
 	if (pathname.startsWith("/proof/")) return true;
 	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true;
+	// Google OAuth handshake (state is a signed SameSite cookie, not a host session).
+	if (pathname === "/api/auth/google" || pathname === "/api/auth/callback/google") return true;
 	if (pathname === "/api/limits") return true;
 	if (pathname === "/api/billing/doku") return true;
 	if (pathname === "/api/room/join" || pathname === "/api/room/guest" || pathname === "/api/room/answer") return true;

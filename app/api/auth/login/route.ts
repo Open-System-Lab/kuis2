@@ -17,7 +17,15 @@ export async function POST(req: Request) {
 	let hostId: string | null = null;
 	if (emailRaw) {
 		const host = hostByEmail(emailRaw);
-		if (host && host.status === "active" && verifyPassword(password, host.password_hash)) hostId = host.id;
+		if (host && host.status === "active") {
+			if (!host.password_hash) {
+				return NextResponse.json(
+					{ error: 'Akun ini terdaftar lewat Google. Gunakan "Masuk dengan Google".' },
+					{ status: 401, headers: { "Cache-Control": "no-store" } },
+				);
+			}
+			if (verifyPassword(password, host.password_hash)) hostId = host.id;
+		}
 	} else if (hostPassword() && checkPassword(password)) {
 		hostId = "breakglass";
 	}

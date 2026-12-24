@@ -8,7 +8,7 @@ export default function PrivasiPage() {
 		<main className="mx-auto min-h-dvh max-w-2xl bg-background px-6 py-10 text-foreground">
 			<article className="space-y-3 text-sm leading-relaxed">
 				<h1 className="font-title text-3xl tracking-tight">Privasi</h1>
-				<p className="text-muted-foreground">Terakhir diperbarui: 20 Desember 2026</p>
+				<p className="text-muted-foreground">Terakhir diperbarui: 24 Desember 2026</p>
 
 				<p>
 					<strong>Pengelola data.</strong> OpenMastery dikelola secara mandiri di Indonesia. Untuk semua
@@ -18,12 +18,19 @@ export default function PrivasiPage() {
 				<h2 className="pt-2 text-base font-semibold">Data yang kami simpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
 					<li>
-						Akun guru: email, kata sandi (disimpan sebagai hash), dan riwayat pelajaran — pertanyaan serta penjelasan
-						yang tersimpan di akun Anda.
+						Akun guru: email, nama (jika masuk dengan Google), kata sandi (disimpan sebagai hash; hanya jika masuk
+						dengan email), dan riwayat pelajaran — pertanyaan serta penjelasan yang tersimpan di akun Anda.
 					</li>
 					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan yang diketik siswa.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
+				<p>
+					<strong>Masuk dengan Google.</strong> Akun guru dapat dibuat dengan email dan kata sandi, atau dengan akun
+					Google. Jika Anda masuk dengan Google, Google mengirimkan nama dan alamat email Anda kepada kami untuk
+					membuat atau menautkan akun. Pemrosesan oleh Google tunduk pada kebijakan privasi Google dan dapat terjadi
+					di luar Indonesia. Kata sandi hanya disimpan jika Anda memakai login email. Data siswa tidak dikirim ke
+					Google.
+				</p>
 
 				<h2 className="pt-2 text-base font-semibold">Cara data dipakai</h2>
 				<ul className="list-disc space-y-1 pl-5">

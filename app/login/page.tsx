@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LegalFooter } from "@/components/legal-footer";
 import { PriceTable } from "@/components/price-table";
+import { GoogleSignInButton, GoogleOrDivider } from "@/components/google-signin-button";
 import { FREE_PLAN_COPY } from "@/src/core/turn-limits";
 
 export default function LoginPage() {
@@ -13,6 +14,22 @@ export default function LoginPage() {
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [next, setNext] = useState("");
+	useEffect(() => {
+		const params = new URLSearchParams(window.location.search);
+		const rawNext = params.get("next") || "";
+		if (rawNext.startsWith("/") && !rawNext.startsWith("//")) setNext(rawNext);
+		const googleError = params.get("google_error");
+		if (googleError) {
+			const messages: Record<string, string> = {
+				unconfigured: "Login Google belum dikonfigurasi.",
+				cancelled: "Login Google dibatalkan.",
+				inactive: "Akun ini tidak aktif.",
+				conflict: "Email ini sudah tertaut ke akun Google lain.",
+			};
+			setError(messages[googleError] || "Login Google gagal. Coba lagi.");
+		}
+	}, []);
 	const submit = async (e: FormEvent) => {
 		e.preventDefault();
 		setBusy(true);
@@ -43,6 +60,12 @@ export default function LoginPage() {
 						<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 						<p className="mt-1 text-sm text-muted-foreground">Sign in to your host account. Guests join with a room code.</p>
 						<p className="mt-3 text-sm text-muted-foreground">{FREE_PLAN_COPY}</p>
+						<GoogleSignInButton
+							label="Masuk dengan Google"
+							next={next}
+							microcopy="Akun yang dibuat dengan Google masuk lewat tombol ini — tanpa kata sandi."
+						/>
+						<GoogleOrDivider />
 						<label className="mt-5 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email">Email</label>
 						<input
 							id="email"
@@ -53,7 +76,7 @@ export default function LoginPage() {
 							autoComplete="username"
 							className="lh-input mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2"
 						/>
-						<label className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="password">Password</label>
+						<label className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="password">Kata sandi</label>
 						<input
 							id="password"
 							type="password"
@@ -66,16 +89,17 @@ export default function LoginPage() {
 						<button
 							type="submit"
 							disabled={busy || !password}
-							className="mt-4 min-h-11 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"
+							className="mt-4 min-h-11 w-full rounded-md border border-border px-4 text-sm font-medium text-foreground disabled:opacity-50"
 						>
-							{busy ? "Signing in…" : "Sign in"}
+							{busy ? "Memproses…" : "Masuk"}
 						</button>
 						<p className="mt-4 text-sm text-muted-foreground">
 							No account? <Link href="/signup" className="text-foreground underline underline-offset-2">Create one</Link>
 						</p>
 					</form>
 					<p className="mt-3 w-full text-center text-sm text-muted-foreground">
-						Lupa sandi? <a href="mailto:me@fitrafep.com" className="text-foreground underline underline-offset-2">Hubungi me@fitrafep.com</a>
+						Lupa sandi? Akun Google: gunakan &quot;Masuk dengan Google&quot;. Akun email: hubungi{" "}
+						<a href="mailto:me@fitrafep.com" className="text-foreground underline underline-offset-2">me@fitrafep.com</a>.
 					</p>
 					<PriceTable />
 					<LegalFooter />

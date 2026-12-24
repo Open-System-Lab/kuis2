@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LegalFooter } from "@/components/legal-footer";
 import { PriceTable } from "@/components/price-table";
+import { GoogleSignInButton, GoogleOrDivider } from "@/components/google-signin-button";
 import { FREE_PLAN_COPY } from "@/src/core/turn-limits";
 
 export default function SignupPage() {
@@ -44,6 +45,8 @@ export default function SignupPage() {
 				<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Create a host account for this deployment.</p>
 				<p className="mt-3 text-sm text-muted-foreground">{FREE_PLAN_COPY}</p>
+				<GoogleSignInButton label="Daftar dengan Google" />
+				<GoogleOrDivider />
 				<label className="mt-5 block text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email">Email</label>
 				<input
 					id="email"
@@ -92,11 +95,12 @@ export default function SignupPage() {
 					{busy ? "Creating account…" : "Create account"}
 				</button>
 				<p className="mt-4 text-sm text-muted-foreground">
-					Already have an account? <Link href="/login" className="text-foreground underline underline-offset-2">Sign in</Link>
+					Sudah punya akun? <Link href="/login" className="text-foreground underline underline-offset-2">Masuk</Link>
 				</p>
 			</form>
 			<p className="mt-3 w-full max-w-sm text-center text-sm text-muted-foreground">
-				Lupa sandi? <a href="mailto:me@fitrafep.com" className="text-foreground underline underline-offset-2">Hubungi me@fitrafep.com</a>
+				Lupa sandi? Akun Google: gunakan &quot;Masuk dengan Google&quot;. Akun email: hubungi{" "}
+				<a href="mailto:me@fitrafep.com" className="text-foreground underline underline-offset-2">me@fitrafep.com</a>.
 			</p>
 			<PriceTable />
 			<LegalFooter />
