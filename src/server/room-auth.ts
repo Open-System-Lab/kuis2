@@ -1,10 +1,10 @@
 /**
  * openmastery host gate. Guest join/answer routes stay public; every host page
- * and API route needs a signed session cookie bound to a host account (or
- * the env-password break-glass admin). The cookie holds hostId + expiry,
+ * and API route needs a signed session cookie bound to a host account
+ * (Google sign-in only; no passwords). The cookie holds hostId + expiry,
  * HMAC-signed with a per-data-dir secret shared across Next's bundles.
  */
-import { argon2Sync, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -33,11 +33,6 @@ function bootSalt(): string {
 	if (cachedSalt) return cachedSalt;
 	cachedSalt = ensureCookieSaltFile();
 	return cachedSalt;
-}
-
-export function hostPassword(env: Record<string, string | undefined> = process.env): string | null {
-	const pw = env.KUIS2_HOST_PASSWORD;
-	return typeof pw === "string" && pw.length >= 8 ? pw : null;
 }
 
 function sign(payload: string): Buffer {
@@ -98,14 +93,14 @@ export function hostAuthorized(req: Request): boolean {
 	return hostSession(req) !== null;
 }
 
-/** Public paths: login/signup, the login/signup endpoints, guest join/room/answer. */
+/** Public paths: login, the legacy auth tombstones (410), guest join/room/answer. */
 export function isPublicPath(pathname: string): boolean {
 	if (pathname === "/login" || pathname === "/signup" || pathname === "/join" || pathname.startsWith("/join/")) return true;
 	if (pathname === "/privasi" || pathname === "/ketentuan" || pathname === "/source") return true;
 	if (pathname === "/robots.txt") return true;
 	// Login-page proof clips + posters (static, no data).
 	if (pathname.startsWith("/proof/")) return true;
-	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true;
+	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true; // 410 tombstones
 	// Google OAuth handshake (state is a signed SameSite cookie, not a host session).
 	if (pathname === "/api/auth/google" || pathname === "/api/auth/callback/google") return true;
 	if (pathname === "/api/limits") return true;
@@ -119,41 +114,4 @@ export function loginCookie(req: Request, hostId: string): string {
 	const loopback = host === "localhost" || host === "127.0.0.1";
 	const secure = !loopback && (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
 	return `${COOKIE}=${encodeURIComponent(makeHostCookieValue(hostId))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(MAX_AGE_MS / 1000)}${secure ? "; Secure" : ""}`;
-}
-
-export function checkPassword(supplied: unknown, env: Record<string, string | undefined> = process.env): boolean {
-	const pw = hostPassword(env);
-	if (!pw || typeof supplied !== "string") return false;
-	const a = Buffer.from(supplied);
-	const b = Buffer.from(pw);
-	return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/** Argon2id password hashing (Node 26 built-in). Format: argon2id$v=1$m=...,t=...,p=...$salt$tag */
-export function hashPassword(password: string): string {
-	const nonce = randomBytes(16);
-	const memory = 65536, passes = 3, parallelism = 1, tagLength = 32;
-	const tag = argon2Sync("argon2id", {
-		message: Buffer.from(password, "utf8"), nonce, parallelism, tagLength, memory, passes,
-	});
-	return `argon2id$v=1$m=${memory},t=${passes},p=${parallelism}$${nonce.toString("base64url")}$${tag.toString("base64url")}`;
-}
-
-export function verifyPassword(password: string, stored: string): boolean {
-	try {
-		const parts = stored.split("$");
-		if (parts.length !== 5 || parts[0] !== "argon2id" || parts[1] !== "v=1") return false;
-		const params = Object.fromEntries(parts[2]!.split(",").map((kv) => kv.split("="))) as Record<string, string>;
-		const memory = Number(params.m), passes = Number(params.t), parallelism = Number(params.p);
-		if (![memory, passes, parallelism].every((n) => Number.isInteger(n) && n > 0)) return false;
-		const nonce = Buffer.from(parts[3]!, "base64url");
-		const expected = Buffer.from(parts[4]!, "base64url");
-		if (nonce.length < 8 || expected.length < 16) return false;
-		const got = argon2Sync("argon2id", {
-			message: Buffer.from(password, "utf8"), nonce, parallelism, tagLength: expected.length, memory, passes,
-		});
-		return got.length === expected.length && timingSafeEqual(got, expected);
-	} catch {
-		return false;
-	}
 }

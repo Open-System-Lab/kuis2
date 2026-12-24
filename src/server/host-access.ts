@@ -1,13 +1,14 @@
-import { hostSessionFromCookieHeader, hostPassword } from "./room-auth.ts";
+import { hostSessionFromCookieHeader } from "./room-auth.ts";
 import { hostById, hostOwnsChat, getRoomByChat, getRoomByCode } from "./rooms.ts";
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-/** Resolve the signed cookie value to a usable host id (active account or env break-glass). */
+/** Resolve the signed cookie value to a usable host id (active account). */
 export function hostIdFromCookieHeader(cookieHeader: string | null): string | null {
 	const session = hostSessionFromCookieHeader(cookieHeader);
 	if (!session) return null;
-	if (session.hostId === "breakglass") return hostPassword() ? "breakglass" : null;
+	// Legacy signed breakglass cookie (no new ones can be minted; the 7-day cookie expires on its own).
+	if (session.hostId === "breakglass") return "breakglass";
 	const host = hostById(session.hostId);
 	return host && host.status === "active" ? host.id : null;
 }

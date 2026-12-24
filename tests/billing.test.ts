@@ -8,7 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kuis2-billing-"));
 process.env.LH_DATA_DIR = tmp;
 process.env.KUIS2_DB_PATH = path.join(tmp, "rooms.db");
 
-const { createHost, roomDb, hostEntitlement, roomQuotaExceeded } = await import("../src/server/rooms.ts");
+const { resolveGoogleHost, roomDb, hostEntitlement, roomQuotaExceeded } = await import("../src/server/rooms.ts");
 const { recordTurn, turnUsageFor } = await import("../src/server/turn-limits.ts");
 const {
 	DOKU_NOTIFY_TARGET,
@@ -32,7 +32,7 @@ const CFG = { clientId: "BRN-TEST", secret: "test-secret", base: "http://doku.te
 const NOW = Date.parse("2026-12-20T10:00:00Z");
 
 function makeHost(email: string): string {
-	const res = createHost({ email, passwordHash: "x" });
+	const res = resolveGoogleHost({ googleSub: `sub-${email}`, email });
 	assert.equal(res.ok, true);
 	return res.ok ? res.host.id : "";
 }

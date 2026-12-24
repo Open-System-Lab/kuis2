@@ -178,6 +178,8 @@ export function roomDb(): DatabaseSync {
 	try { db.exec("ALTER TABLE hosts ADD COLUMN rooms_limit INTEGER"); } catch { /* already present */ }
 	// Google-only accounts store password_hash = '' (the legacy NOT NULL column is not rebuilt); blank = no password.
 	try { db.exec("ALTER TABLE hosts ADD COLUMN google_sub TEXT"); } catch { /* already present */ }
+	// Google-only: no password is stored anywhere — wipe any legacy argon2 hash.
+	db.exec("UPDATE hosts SET password_hash = '' WHERE password_hash != ''");
 	db.exec("CREATE UNIQUE INDEX IF NOT EXISTS hosts_google_sub ON hosts (google_sub) WHERE google_sub IS NOT NULL AND google_sub != ''");
 	// Backfill from the newest room-scoped row; rooms older than retention go on
 	// the next sweep. New rooms and activity write the column directly.
@@ -237,6 +239,14 @@ export function normalizeEmail(raw: unknown): string | null {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
+/** ADMIN_EMAILS (comma-separated, compared lowercased) grants /admin. Callers pass a Google-verified email. */
+export function isAdminEmail(raw: unknown): boolean {
+	const email = normalizeEmail(raw);
+	if (!email) return false;
+	const list = (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+	return list.includes(email);
+}
+
 export function hostById(id: string): HostView | null {
 	const r = roomDb().prepare("SELECT * FROM hosts WHERE id = ?").get(id) as Record<string, unknown> | undefined;
 	return r ? hostView(rowToHost(r)) : null;
@@ -274,38 +284,26 @@ export function resolveGoogleHost(input: { googleSub: string; email: string; dis
 			return { ok: false, status: 409, error: "This email is already linked to a different Google account" };
 		}
 		if (!byEmail.google_sub) roomDb().prepare("UPDATE hosts SET google_sub = ? WHERE id = ? AND COALESCE(google_sub, '') = ''").run(googleSub, byEmail.id);
+		if (isAdminEmail(email)) roomDb().prepare("UPDATE hosts SET role = 'admin' WHERE id = ? AND role != 'admin'").run(byEmail.id);
 		return { ok: true, host: hostById(byEmail.id)!, created: false };
 	}
 	const displayName = (input.displayName?.trim() || email.split("@")[0] || "Host").slice(0, 80);
 	const id = `host_${randomBytes(8).toString("hex")}`;
+	const admin = isAdminEmail(email);
 	try {
-		roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status, google_sub) VALUES (?, ?, '', ?, ?, 'active', ?)")
-			.run(id, email, displayName, Date.now(), googleSub);
+		roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status, google_sub, role) VALUES (?, ?, '', ?, ?, 'active', ?, ?)")
+			.run(id, email, displayName, Date.now(), googleSub, admin ? "admin" : "host");
 	} catch (err) {
 		const msg = err instanceof Error ? err.message : String(err);
 		if (/UNIQUE/i.test(msg)) return { ok: false, status: 409, error: "An account with this email already exists" };
 		return { ok: false, status: 500, error: "Could not create account" };
+	}
+	if (admin) {
+		// Legacy sessions predate accounts and sit under 'breakglass'; the admin's first Google login adopts them.
+		roomDb().prepare("UPDATE chats SET host_id = ? WHERE host_id = 'breakglass'").run(id);
+		roomDb().prepare("UPDATE rooms SET host_id = ? WHERE host_id = 'breakglass'").run(id);
 	}
 	return { ok: true, host: hostById(id)!, created: true };
-}
-
-export function createHost(input: { email: string; passwordHash: string; displayName?: string }):
-	| { ok: true; host: HostView }
-	| { ok: false; status: number; error: string } {
-	const email = normalizeEmail(input.email);
-	if (!email) return { ok: false, status: 400, error: "Enter a valid email address" };
-	const displayName = (input.displayName?.trim() || email.split("@")[0] || "Host").slice(0, 80);
-	const id = `host_${randomBytes(8).toString("hex")}`;
-	try {
-		roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status) VALUES (?, ?, ?, ?, ?, 'active')")
-			.run(id, email, input.passwordHash, displayName, Date.now());
-	} catch (err) {
-		const msg = err instanceof Error ? err.message : String(err);
-		if (/UNIQUE/i.test(msg)) return { ok: false, status: 409, error: "An account with this email already exists" };
-		return { ok: false, status: 500, error: "Could not create account" };
-	}
-	const host = hostById(id)!;
-	return { ok: true, host };
 }
 
 export interface ChatOwner { hostId: string; kind: "teaching" | "practice" }

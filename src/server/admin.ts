@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
-import { roomDb, hostEntitlement } from "./rooms.ts";
+import { roomDb, hostEntitlement, hostById, isAdminEmail } from "./rooms.ts";
 import { dokuConfig, dokuReady } from "./billing.ts";
 import { buildTurnUsage, TURN_LIMITS, turnUsageRow, weekStartMs } from "../core/turn-limits.ts";
 import { hostCreditBalance } from "./turn-limits.ts";
@@ -20,7 +20,9 @@ const LIVE_WINDOW_MS = 2 * 60 * 60 * 1000;
 export function isAdminHost(hostId: string | null): boolean {
 	if (!hostId) return false;
 	if (hostId === "breakglass") return true;
-	return hostEntitlement(hostId).role === "admin";
+	if (hostEntitlement(hostId).role === "admin") return true;
+	const host = hostById(hostId);
+	return !!host && isAdminEmail(host.email);
 }
 
 /** WIB calendar day key (UTC+7, same clock as the weekly turn reset). */

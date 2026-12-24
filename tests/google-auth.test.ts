@@ -1,5 +1,6 @@
 /** Google host sign-in: OIDC claim checks, signed state, host rows (create / link by email / no password). */
 import { DatabaseSync } from "node:sqlite";
+import { argon2Sync, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -12,12 +13,19 @@ process.env.KUIS2_DB_PATH = path.join(tmp, "rooms.db");
 
 const { parseGoogleIdToken, newOAuthState, sealOAuthState, openOAuthState, sanitizeNext, googleRedirectUri } =
 	await import("../src/server/google-oauth.ts");
-const { resolveGoogleHost, hostByEmail, createHost, resetRoomDbForTests } = await import("../src/server/rooms.ts");
-const { hashPassword, verifyPassword, isPublicPath } = await import("../src/server/room-auth.ts");
+const { resolveGoogleHost, hostByEmail, roomDb, resetRoomDbForTests } = await import("../src/server/rooms.ts");
+const { isAdminHost } = await import("../src/server/admin.ts");
+const { isPublicPath } = await import("../src/server/room-auth.ts");
 
 const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const fakeIdToken = (claims: Record<string, unknown>) => `${b64({ alg: "RS256" })}.${b64(claims)}.sig`;
 const NOW = 1_800_000_000_000;
+
+function legacyHash(pw: string): string {
+	const nonce = randomBytes(16);
+	const tag = argon2Sync("argon2id", { message: Buffer.from(pw, "utf8"), nonce, parallelism: 1, tagLength: 32, memory: 65536, passes: 3 });
+	return `argon2id$v=1$m=65536,t=3,p=1$${nonce.toString("base64url")}$${tag.toString("base64url")}`;
+}
 
 test("id_token: accepts a valid Google claim set", () => {
 	const tok = fakeIdToken({
@@ -60,24 +68,25 @@ test("redirect_uri uses KUIS2_PUBLIC_URL", () => {
 
 test("host rows: create, link existing by email, reuse by sub, conflict, no student tables", () => {
 	resetRoomDbForTests();
-	const existing = createHost({ email: "lama@example.com", passwordHash: hashPassword("sandi-lama-1"), displayName: "Lama" });
-	assert.ok(existing.ok);
-	const before = hostByEmail("lama@example.com")!;
+	// Legacy email/password row inserted directly (no app code creates one any more).
+	roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status) VALUES (?, ?, ?, ?, ?, 'active')")
+		.run("host_lama", "lama@example.com", legacyHash("sandi-lama-1"), "Lama", 1);
+	// Re-open: the migration strips every legacy hash.
+	resetRoomDbForTests();
 
 	// New Google user → new host row, blank password_hash.
 	const fresh = resolveGoogleHost({ googleSub: "sub-new", email: "baru@example.com", displayName: "Baru" });
 	assert.ok(fresh.ok && fresh.created);
 	assert.equal(fresh.host.email, "baru@example.com");
 	assert.equal(hostByEmail("baru@example.com")!.password_hash, "");
-	// No-password row cannot pass password login.
-	assert.equal(verifyPassword("", ""), false);
-	assert.equal(verifyPassword("anything", ""), false);
 
-	// Existing email/password host → linked by verified email, keeps its id and password.
+	// Existing legacy host → linked by verified email, keeps its id, hash already stripped.
+	const before = hostByEmail("lama@example.com")!;
+	assert.equal(before.password_hash, "");
 	const linked = resolveGoogleHost({ googleSub: "sub-old", email: "LAMA@example.com", displayName: "Lama" });
 	assert.ok(linked.ok && !linked.created);
 	assert.equal(linked.host.id, before.id);
-	assert.equal(hostByEmail("lama@example.com")!.password_hash, before.password_hash);
+	assert.equal(hostByEmail("lama@example.com")!.password_hash, "");
 	assert.equal(hostByEmail("lama@example.com")!.google_sub, "sub-old");
 
 	// Returning Google user → same row by sub even if email case differs.
@@ -98,6 +107,31 @@ test("host rows: create, link existing by email, reuse by sub, conflict, no stud
 	assert.equal(count("answers"), 0);
 	db.close();
 });
+
+test("ADMIN_EMAILS: lowercased email becomes admin and adopts legacy breakglass chats", () => {
+	resetRoomDbForTests();
+	process.env.ADMIN_EMAILS = " fitra.fep@gmail.com , Other@Example.com";
+	try {
+		const db = roomDb();
+		db.prepare("INSERT INTO chats (chat_id, host_id, kind, created_at) VALUES ('legacy-chat', 'breakglass', 'teaching', 1)").run();
+		const res = resolveGoogleHost({ googleSub: "sub-fitra", email: "Fitra.Fep@Gmail.com", displayName: "Fitra" });
+		assert.ok(res.ok && res.created);
+		assert.equal(res.host.email, "fitra.fep@gmail.com");
+		assert.equal(isAdminHost(res.host.id), true);
+		assert.equal(isAdminHost(freshNonAdmin()), false);
+		const row = db.prepare("SELECT host_id FROM chats WHERE chat_id = 'legacy-chat'").get() as { host_id: string };
+		assert.equal(row.host_id, res.host.id);
+		assert.equal((db.prepare("SELECT role FROM hosts WHERE id = ?").get(res.host.id) as { role: string }).role, "admin");
+	} finally {
+		delete process.env.ADMIN_EMAILS;
+	}
+});
+
+function freshNonAdmin(): string {
+	const r = resolveGoogleHost({ googleSub: "sub-plain", email: "orang@example.com" });
+	assert.ok(r.ok);
+	return r.host.id;
+}
 
 test("public paths include the Google OAuth handshake only", () => {
 	assert.equal(isPublicPath("/api/auth/google"), true);

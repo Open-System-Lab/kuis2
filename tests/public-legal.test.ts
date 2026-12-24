@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -12,14 +12,18 @@ describe("public legal pages (AGPL source offer)", () => {
 		assert.equal(isPublicPath("/settings"), false);
 	});
 
-	it("login + signup render the AGPL footer", () => {
+	it("login renders the AGPL footer; /signup is a 302 to /login", async () => {
 		const footer = readFileSync(new URL("../components/legal-footer.tsx", import.meta.url), "utf8");
 		for (const s of ["/source", "AGPL-3.0", "/privasi", "Privasi", "/ketentuan", "Ketentuan", "mailto:me@fitrafep.com"]) {
 			assert.ok(footer.includes(s), s);
 		}
-		for (const f of ["../app/login/page.tsx", "../app/signup/page.tsx"]) {
-			assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /<LegalFooter \/>/, f);
-		}
+		assert.match(readFileSync(new URL("../app/login/page.tsx", import.meta.url), "utf8"), /<LegalFooter \/>/);
+		assert.equal(existsSync(new URL("../app/signup/page.tsx", import.meta.url)), false);
+		const { GET } = await import("../app/signup/route.ts");
+		const res = GET(new Request("https://kuis2.fitrafep.com/signup?next=%2Fchat%2Fabc"));
+		assert.equal(res.status, 302);
+		assert.equal(res.headers.get("location"), "https://kuis2.fitrafep.com/login?next=%2Fchat%2Fabc");
+		assert.equal(GET(new Request("https://kuis2.fitrafep.com/signup?next=//evil.example")).headers.get("location"), "https://kuis2.fitrafep.com/login");
 	});
 
 	it("/source serves the gzip tarball, or 503 when not built", async () => {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { argon2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -10,7 +11,20 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kuis2-reset-host-"));
 process.env.LH_DATA_DIR = tmp;
 process.env.KUIS2_DB_PATH = path.join(tmp, "rooms.db");
 
-const { hashPassword, verifyPassword } = await import("../src/server/room-auth.ts");
+// argon2id params equal scripts/reset-host.sh (m=65536,t=3,p=1).
+function hashPassword(password: string): string {
+	const nonce = randomBytes(16);
+	const tag = argon2Sync("argon2id", { message: Buffer.from(password, "utf8"), nonce, parallelism: 1, tagLength: 32, memory: 65536, passes: 3 });
+	return `argon2id$v=1$m=65536,t=3,p=1$${nonce.toString("base64url")}$${tag.toString("base64url")}`;
+}
+function verifyPassword(password: string, stored: string): boolean {
+	const parts = stored.split("$");
+	if (parts.length !== 5) return false;
+	const nonce = Buffer.from(parts[3]!, "base64url");
+	const expected = Buffer.from(parts[4]!, "base64url");
+	const got = argon2Sync("argon2id", { message: Buffer.from(password, "utf8"), nonce, parallelism: 1, tagLength: expected.length, memory: 65536, passes: 3 });
+	return got.length === expected.length && timingSafeEqual(got, expected);
+}
 
 const dbPath = process.env.KUIS2_DB_PATH;
 const db = new DatabaseSync(dbPath);
