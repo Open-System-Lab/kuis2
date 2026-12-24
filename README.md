@@ -9,7 +9,7 @@ kelas live** (teach) and **Belajar mandiri** (practice). EN + ID.
 
 Fork of [LearnHarness](https://github.com/amosblomqvist/learnharness) under
 AGPL-3.0 (see `LICENSE`, `NOTICE`). Live: https://kuis2.fitrafep.com ·
-Source: https://github.com/Open-System-Lab/kuis2
+Source: https://github.com/Open-System-Lab/openmastery
 
 Run (Docker, one container + volume):
 ```bash
