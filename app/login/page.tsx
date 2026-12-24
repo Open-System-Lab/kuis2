@@ -74,6 +74,9 @@ export default function LoginPage() {
 							No account? <Link href="/signup" className="text-foreground underline underline-offset-2">Create one</Link>
 						</p>
 					</form>
+					<p className="mt-3 w-full text-center text-sm text-muted-foreground">
+						Lupa sandi? <a href="mailto:me@fitrafep.com" className="text-foreground underline underline-offset-2">Hubungi me@fitrafep.com</a>
+					</p>
 					<PriceTable />
 					<LegalFooter />
 				</div>

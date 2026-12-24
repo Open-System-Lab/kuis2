@@ -10,7 +10,7 @@ export function LegalFooter() {
 			<span aria-hidden="true"> · </span>
 			<Link href="/ketentuan" className="underline underline-offset-2">Ketentuan</Link>
 			<span aria-hidden="true"> · </span>
-			<a href="mailto:me@fitrafep.com" className="underline underline-offset-2">me@fitrafep.com</a>
+			<a href="mailto:me@fitrafep.com" className="underline underline-offset-2">Data &amp; privasi</a>
 		</footer>
 	);
 }

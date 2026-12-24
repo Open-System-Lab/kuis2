@@ -95,6 +95,9 @@ export default function SignupPage() {
 					Already have an account? <Link href="/login" className="text-foreground underline underline-offset-2">Sign in</Link>
 				</p>
 			</form>
+			<p className="mt-3 w-full max-w-sm text-center text-sm text-muted-foreground">
+				Lupa sandi? <a href="mailto:me@fitrafep.com" className="text-foreground underline underline-offset-2">Hubungi me@fitrafep.com</a>
+			</p>
 			<PriceTable />
 			<LegalFooter />
 			</div>
