@@ -8,7 +8,7 @@ export default function KetentuanPage() {
 		<main className="mx-auto min-h-dvh max-w-2xl bg-background px-6 py-10 text-foreground">
 			<article className="space-y-3 text-sm leading-relaxed">
 				<h1 className="font-title text-3xl tracking-tight">Ketentuan</h1>
-				<p className="text-muted-foreground">Terakhir diperbarui: 19 Desember 2026</p>
+				<p className="text-muted-foreground">Terakhir diperbarui: 24 Desember 2026</p>
 
 				<p>
 					<strong>Layanan.</strong> OpenMastery adalah layanan dalam tahap beta, disediakan &quot;sebagaimana adanya&quot;.
@@ -37,7 +37,7 @@ export default function KetentuanPage() {
 				</p>
 
 				<p>
-					<strong>Pembayaran dan pajak.</strong> Saat ini belum ada pembayaran. Ketentuan pajak dan faktur akan
+					<strong>Pembayaran dan pajak.</strong> Saat ini belum ada pembayaran. Ketentuan pajak akan
 					diumumkan di halaman ini.
 				</p>
 

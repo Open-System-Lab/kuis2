@@ -61,7 +61,7 @@ export function PriceTable() {
 			.then((payload: PricePayload | null) => setData(payload))
 			.catch(() => {});
 	}, []);
-	// Server sends only public plans/copy (Sekolah never reaches the client) + checkoutReady.
+	// Server sends public plans/copy + checkoutReady.
 	if (!data?.checkoutReady || !data.plans || !data.priceCopy) return null;
 	const plans = data.plans;
 	const copy = data.priceCopy;

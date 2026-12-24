@@ -76,7 +76,7 @@ test("DOKU signature matches the pinned vector (non-SNAP Checkout)", () => {
 	assert.equal(dokuSignature("secret-key-for-the-vector", parts), "HMACSHA256=k6Otj4zltGf2yFgZUSveonKH5sYvyE9XvMldXCTbAGo=");
 });
 
-test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap, Sekolah quote-only", () => {
+test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap", () => {
 	const byId = Object.fromEntries(PLANS.map((p) => [p.id, p]));
 	assert.equal(byId.free!.priceIdr, 0);
 	assert.equal(byId.free!.limits.weekly, 60);
@@ -90,23 +90,16 @@ test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap, Sekolah quo
 	assert.equal(GURU_FAIR_USE, 100);
 	assert.equal(GURU_ROOM_CAP, 120);
 	assert.doesNotMatch(byId.guru!.tagline, /\d/);
-	assert.equal(byId.sekolah!.priceIdr, null);
-	assert.equal(byId.sekolah!.selfServe, false);
-	assert.equal(paidPlan("sekolah"), null);
+	assert.deepEqual(Object.keys(byId).sort(), ["free", "guru", "mandiri"]);
 	assert.equal(paidPlan("free"), null);
 	assert.equal(paidPlan("guru")?.priceIdr, 49000);
 });
 
-test("SHOW_SEKOLAH off by default: Sekolah stays dormant, never in public copy; no ruang number", () => {
-	assert.equal(process.env.SHOW_SEKOLAH, undefined);
-	const off = publicPlans().map((p) => p.id);
-	assert.ok(!off.includes("sekolah"));
-	assert.ok(publicPlans(true).some((p) => p.id === "sekolah"));
-	const copy = JSON.stringify(publicPriceCopy());
-	assert.doesNotMatch(copy, /Sekolah|sekolah/);
-	const allOff = JSON.stringify(publicPlans()) + copy;
-	assert.doesNotMatch(allOff, /\d+\s*ruang/i);
-	assert.doesNotMatch(allOff, /ruang per bulan/i);
+test("public plan set is exactly free/mandiri/guru; no ruang number in price copy", () => {
+	assert.deepEqual(publicPlans().map((p) => p.id), ["free", "mandiri", "guru"]);
+	const all = JSON.stringify(publicPlans()) + JSON.stringify(publicPriceCopy());
+	assert.doesNotMatch(all, /\d+\s*ruang/i);
+	assert.doesNotMatch(all, /ruang per bulan/i);
 });
 
 test("checkout mints once, webhook upgrades plan, duplicate/replay never extends twice", async () => {
@@ -200,9 +193,9 @@ test("bad signature / wrong amount / unknown invoice never grant", () => {
 	assert.equal(hostEntitlement(hostId, NOW).plan, "free");
 });
 
-test("sekolah is quote-only; missing credentials = 503", async () => {
-	const hostId = makeHost("sekolah@example.com");
-	const r1 = await startCheckout(hostId, "sekolah", CFG, NOW, fakeFetch().impl);
+test("unknown plan is 400; missing credentials = 503", async () => {
+	const hostId = makeHost("quote@example.com");
+	const r1 = await startCheckout(hostId, "enterprise", CFG, NOW, fakeFetch().impl);
 	assert.equal(r1.ok, false);
 	if (!r1.ok) assert.equal(r1.status, 400);
 	const unconfigured = dokuConfig({});
@@ -268,9 +261,7 @@ test("entitlement acceptance: free blocked at 60/wk and 20/session with message,
 	assert.equal(roomQuotaExceeded(hostId, NOW + 5004), true);
 	roomDb().prepare("UPDATE hosts SET rooms_limit = 3 WHERE id = ?").run(hostId);
 	assert.equal(roomQuotaExceeded(hostId, NOW + 5005), false);
-	// Sekolah: quote-only, never self-serve.
-	assert.equal(paidPlan("sekolah"), null);
-	assert.equal(PLANS.find((p) => p.id === "sekolah")!.selfServe, false);
+	assert.equal(paidPlan("enterprise"), null);
 });
 
 test("checkout return URL, billing status fields (roomsUsed/roomCap/open.expiresAt/open.state), expired invoice mints fresh", async () => {

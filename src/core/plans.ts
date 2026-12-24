@@ -10,7 +10,7 @@
  */
 import { TURN_LIMITS } from "./turn-limits.ts";
 
-export type PlanId = "free" | "mandiri" | "guru" | "sekolah";
+export type PlanId = "free" | "mandiri" | "guru";
 export type PaidPlanId = "mandiri" | "guru";
 
 /** Guru fair-use rooms per calendar month (WIB) — the published allowance. */
@@ -70,36 +70,22 @@ export const PLANS: readonly PlanDef[] = [
 		limits: { weekly: null, perSession: null, monthlyRooms: GURU_ROOM_CAP },
 		selfServe: true,
 	},
-	{
-		id: "sekolah",
-		name: "Sekolah",
-		priceIdr: null,
-		priceLabel: "Hubungi kami",
-		tagline: "Penawaran khusus untuk sekolah dan lembaga.",
-		limits: UNLIMITED,
-		selfServe: false,
-	},
 ];
 
 /** Marketing copy (t_6c7027d6), non-PKP variant. No numeric room cap until
- * PKP/cap is decided (t_e1a5ad8e). Sekolah is dropped from all public copy. */
+ * PKP/cap is decided (t_e1a5ad8e). */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
 	note: "Paket aktif 30 hari sejak pembayaran.",
 	fairUse: "Fair use ruang kelas live (paket Guru) dihitung per ruang yang dibuat, per bulan kalender WIB.",
 } as const;
 
-/** Sekolah row is hidden until its gate passes; opt in with SHOW_SEKOLAH=1. */
-export function sekolahEnabled(): boolean {
-	return process.env.SHOW_SEKOLAH === "1" || process.env.SHOW_SEKOLAH === "true";
+/** Plans visible to the public/price UI (all plans). */
+export function publicPlans(): readonly PlanDef[] {
+	return PLANS;
 }
 
-/** Plans visible to the public/price UI (Sekolah filtered unless flagged). */
-export function publicPlans(showSekolah = sekolahEnabled()): readonly PlanDef[] {
-	return showSekolah ? PLANS : PLANS.filter((p) => p.id !== "sekolah");
-}
-
-/** Public price-table copy. The Sekolah quote note is not emitted. */
+/** Public price-table copy. */
 export function publicPriceCopy() {
 	return PRICE_TABLE_COPY;
 }
