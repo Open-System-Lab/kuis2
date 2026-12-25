@@ -9,7 +9,7 @@ process.env.LH_DATA_DIR = tmp;
 process.env.KUIS2_DB_PATH = path.join(tmp, "rooms.db");
 
 const { resolveGoogleHost, roomDb, hostEntitlement, roomQuotaExceeded } = await import("../src/server/rooms.ts");
-const { recordTurn, turnUsageFor } = await import("../src/server/turn-limits.ts");
+const { recordTurn, turnUsageFor, hostCreditBalance, grantCredits, meterTurn } = await import("../src/server/turn-limits.ts");
 const {
 	DOKU_NOTIFY_TARGET,
 	DOKU_PAYMENT_TARGET,
@@ -22,14 +22,15 @@ const {
 	markInvoicePaid,
 	dokuConfig,
 	billingStatus,
+	invoiceState,
 	returnUrlFor,
 } = await import("../src/server/billing.ts");
-const { PLANS, GURU_ROOM_CAP, GURU_FAIR_USE, paidPlan, monthStartMs, publicPlans, publicPriceCopy } = await import("../src/core/plans.ts");
-const { turnLimitError } = await import("../src/core/turn-limits.ts");
+const { PLANS, PRICE_TABLE_COPY, packDef, publicPlans, publicPriceCopy } = await import("../src/core/plans.ts");
+const { turnLimitError, turnWallCopy, buildTurnUsage } = await import("../src/core/turn-limits.ts");
 
-const DAY = 24 * 60 * 60 * 1000;
 const CFG = { clientId: "BRN-TEST", secret: "test-secret", base: "http://doku.test" };
 const NOW = Date.parse("2026-12-20T10:00:00Z");
+const DUE_MS = 24 * 60 * 60 * 1000;
 
 function makeHost(email: string): string {
 	const res = resolveGoogleHost({ googleSub: `sub-${email}`, email });
@@ -48,7 +49,11 @@ function signedNotify(body: string, opts: { secret?: string; clientId?: string; 
 	return { raw: new TextEncoder().encode(body), headers };
 }
 
-function fakeFetch(status = 200, payload: unknown = { response: { payment: { url: "https://checkout.doku.com/INV-TEST-1" }, order: { session_id: "sess-1" } } }) {
+function notifyBody(number: string, amount: number, status = "SUCCESS"): string {
+	return JSON.stringify({ order: { invoice_number: number, amount }, transaction: { status, date: "2026-12-20" }, channel: { id: "QRIS" } });
+}
+
+function fakeFetch(status = 200, payload: unknown = { response: { payment: { url: "https://checkout.doku.com/OM-TEST-1" }, order: { session_id: "sess-1" } } }) {
 	const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
 	const impl = (async (input: string | URL | Request, init?: RequestInit) => {
 		const headers: Record<string, string> = {};
@@ -76,40 +81,48 @@ test("DOKU signature matches the pinned vector (non-SNAP Checkout)", () => {
 	assert.equal(dokuSignature("secret-key-for-the-vector", parts), "HMACSHA256=k6Otj4zltGf2yFgZUSveonKH5sYvyE9XvMldXCTbAGo=");
 });
 
-test("price table: free 60/20, Mandiri 29k, Guru 49k + fair-use cap", () => {
+test("price table: prepaid packs match marketing copy (Gratis, Paket 1/2/3)", () => {
 	const byId = Object.fromEntries(PLANS.map((p) => [p.id, p]));
+	assert.deepEqual(publicPlans().map((p) => p.id), ["free", "paket1", "paket2", "paket3"]);
 	assert.equal(byId.free!.priceIdr, 0);
-	assert.equal(byId.free!.limits.weekly, 60);
-	assert.equal(byId.free!.limits.perSession, 20);
-	assert.equal(byId.mandiri!.priceIdr, 29000);
-	assert.equal(byId.mandiri!.limits.weekly, null);
-	assert.equal(byId.mandiri!.limits.perSession, null);
-	assert.equal(byId.mandiri!.selfServe, true);
-	assert.equal(byId.guru!.priceIdr, 49000);
-	assert.equal(byId.guru!.limits.monthlyRooms, GURU_ROOM_CAP);
-	assert.equal(GURU_FAIR_USE, 100);
-	assert.equal(GURU_ROOM_CAP, 120);
-	assert.doesNotMatch(byId.guru!.tagline, /\d/);
-	assert.deepEqual(Object.keys(byId).sort(), ["free", "guru", "mandiri"]);
-	assert.equal(paidPlan("free"), null);
-	assert.equal(paidPlan("guru")?.priceIdr, 49000);
-});
-
-test("public plan set is exactly free/mandiri/guru; no ruang number in price copy", () => {
-	assert.deepEqual(publicPlans().map((p) => p.id), ["free", "mandiri", "guru"]);
+	assert.equal(byId.free!.turns, null);
+	assert.equal(byId.free!.selfServe, false);
+	assert.equal(byId.free!.tagline, "60 giliran/minggu · maks 20 per sesi");
+	assert.equal(byId.paket1!.priceIdr, 19000);
+	assert.equal(byId.paket1!.turns, 100);
+	assert.equal(byId.paket2!.priceIdr, 49000);
+	assert.equal(byId.paket2!.turns, 300);
+	assert.equal(byId.paket3!.priceIdr, 99000);
+	assert.equal(byId.paket3!.turns, 700);
+	for (const id of ["paket1", "paket2", "paket3"]) {
+		assert.equal(byId[id]!.selfServe, true);
+		assert.equal(byId[id]!.priceLabel, `Rp ${byId[id]!.priceIdr!.toLocaleString("id-ID").replace(/,/g, ".")}`);
+	}
+	assert.equal(packDef("free"), null);
+	assert.equal(packDef("mandiri"), null);
+	assert.equal(packDef("paket2")?.turns, 300);
+	assert.equal(PRICE_TABLE_COPY.title, "Paket");
+	assert.equal(PRICE_TABLE_COPY.note, "Sekali bayar. Kredit tidak hangus.");
+	assert.equal(PRICE_TABLE_COPY.cta, "Isi kredit");
+	assert.match(PRICE_TABLE_COPY.perTurn, /Rp 190 → Rp 164 → Rp 141/);
 	const all = JSON.stringify(publicPlans()) + JSON.stringify(publicPriceCopy());
-	assert.doesNotMatch(all, /\d+\s*ruang/i);
-	assert.doesNotMatch(all, /ruang per bulan/i);
+	// Copy purge list (t_f27847c4): no Sekolah, no subscriptions, no vendor/PPN/bare "tanpa batas".
+	assert.doesNotMatch(all, /sekolah|hubungi kami/i);
+	assert.doesNotMatch(all, /\/bln|per bulan|bulan kalender|30 hari/i);
+	assert.doesNotMatch(all, /tanpa batas/i);
+	assert.doesNotMatch(all, /doku|ppn/i);
 });
 
-test("checkout mints once, webhook upgrades plan, duplicate/replay never extends twice", async () => {
-	const hostId = makeHost("mandiri@example.com");
+test("checkout mints once, webhook grants pack turns once, duplicate/replay is a no-op", async () => {
+	const hostId = makeHost("paket@example.com");
 	const mock = fakeFetch();
-	const res = await startCheckout(hostId, "mandiri", CFG, NOW, mock.impl);
+	const res = await startCheckout(hostId, "paket1", CFG, NOW, mock.impl);
 	assert.equal(res.ok, true);
 	if (!res.ok) return;
-	assert.equal(res.amount, 29000);
-	assert.equal(res.url, "https://checkout.doku.com/INV-TEST-1");
+	assert.equal(res.amount, 19000);
+	assert.equal(res.turns, 100);
+	assert.equal(res.url, "https://checkout.doku.com/OM-TEST-1");
+	assert.match(res.number, /^OM-\d{8}-[0-9A-F]{8}$/);
 	assert.equal(mock.calls.length, 1);
 	// Mint call carries the signed DOKU headers over the exact body sent.
 	const call = mock.calls[0]!;
@@ -119,194 +132,189 @@ test("checkout mints once, webhook upgrades plan, duplicate/replay never extends
 		signatureComponent(CFG.clientId, call.headers["request-id"]!, call.headers["request-timestamp"]!, DOKU_PAYMENT_TARGET, digestBody(call.body)),
 	);
 	assert.equal(call.headers["signature"], expectedSig);
-	assert.match(call.body, /"amount":29000/);
-	assert.match(call.body, /"payment_due_date":1440/);
+	assert.match(call.body, /"amount":19000/);
+	assert.match(call.body, /"invoice_number":"OM-/);
+	assert.match(call.body, /"callback_url_result":"https:\/\/kuis2\.fitrafep\.com\/api\/billing\/doku\/return\?number=OM-/);
 
 	// Idempotent: a second click returns the same link without a new mint.
-	const again = await startCheckout(hostId, "mandiri", CFG, NOW, mock.impl);
+	const again = await startCheckout(hostId, "paket1", CFG, NOW, mock.impl);
 	assert.equal(again.ok, true);
 	if (again.ok) assert.equal(again.url, res.url);
 	assert.equal(mock.calls.length, 1);
 
-	// Before payment: free plan still blocks at the 20-turn session cap.
-	for (let i = 0; i < 20; i++) recordTurn(hostId, "chat_bill", NOW + i);
-	assert.equal(turnUsageFor(hostId, "chat_bill", NOW + 100).blocked, "session");
+	// Before payment: free plan still blocks at the 20-turn session cap, 0 credits.
+	for (let i = 0; i < 20; i++) recordTurn(hostId, "chat_pack", NOW + i);
+	assert.equal(turnUsageFor(hostId, "chat_pack", NOW + 100).blocked, "session");
+	assert.equal(hostCreditBalance(hostId), 0);
 
-	// Signed SUCCESS notification marks paid and extends 30 days.
-	const invoice = invoiceByNumber(res.number)!;
-	const body = JSON.stringify({
-		order: { invoice_number: res.number, amount: 29000 },
-		transaction: { status: "SUCCESS", date: "2026-12-20" },
-		channel: { id: "QRIS" },
-	});
-	const ok = handleDokuNotification(signedNotify(body).raw, signedNotify(body).headers, CFG, NOW + 1000);
-	assert.equal(ok.ok, true);
-	const paid = invoiceByNumber(invoice.number)!;
+	// Signed SUCCESS notification marks paid and grants the pack's turns.
+	const body = notifyBody(res.number, 19000);
+	const first = handleDokuNotification(signedNotify(body).raw, signedNotify(body).headers, CFG, NOW + 1000);
+	assert.equal(first.ok, true);
+	if (first.ok) assert.equal(first.body.granted, true);
+	const paid = invoiceByNumber(res.number)!;
 	assert.equal(paid.status, "paid");
-	assert.equal(paid.paid_at, NOW + 1000);
-	const ent = hostEntitlement(hostId, NOW + 2000);
-	assert.equal(ent.plan, "mandiri");
-	assert.equal(ent.planUntil, NOW + 1000 + 30 * DAY);
-	// Unlimited turns: the same 20-turn session is no longer blocked.
-	const usage = turnUsageFor(hostId, "chat_bill", NOW + 2000);
+	assert.equal(paid.paidAt, NOW + 1000);
+	assert.equal(hostCreditBalance(hostId), 100);
+	// Credits bypass the free caps: the same 20-turn session is no longer blocked.
+	const usage = turnUsageFor(hostId, "chat_pack", NOW + 2000);
 	assert.equal(usage.blocked, null);
-	assert.equal(usage.session.limit, null);
+	assert.equal(usage.credit, 100);
+	// A metered turn past the free cap spends one credit.
+	assert.equal(meterTurn(hostId, "chat_pack", NOW + 2000), "credit");
+	assert.equal(hostCreditBalance(hostId), 99);
 
-	// Replay of the same SUCCESS does nothing (no second 30 days).
+	// Replay of the same SUCCESS does nothing (no second grant).
 	const replay = handleDokuNotification(signedNotify(body).raw, signedNotify(body).headers, CFG, NOW + 5000);
 	assert.equal(replay.ok, true);
 	if (replay.ok) assert.equal(replay.body.granted, false);
-	assert.equal(hostEntitlement(hostId, NOW + 6000).planUntil, NOW + 1000 + 30 * DAY);
+	assert.equal(hostCreditBalance(hostId), 99);
+	assert.equal(markInvoicePaid(res.number, 19000, NOW + 6000).granted, false);
+	// invoiceState answers from the DB (the return page's source).
+	assert.deepEqual(invoiceState(res.number), {
+		number: res.number,
+		pack: "paket1",
+		turns: 100,
+		amount: 19000,
+		status: "paid",
+		paidAt: NOW + 1000,
+	});
+	// The credit ledger cannot take the same invoice ref twice.
+	grantCredits(hostId, 100, "pack", res.number, NOW + 7000);
+	assert.equal(hostCreditBalance(hostId), 99);
 });
 
-test("bad signature / wrong amount / unknown invoice never grant", () => {
+test("bad signature / wrong target / wrong amount / unknown invoice / FAILED never grant", () => {
 	const hostId = makeHost("guard@example.com");
 	roomDb()
-		.prepare("INSERT INTO invoices (number, host_id, plan, amount, status, created_at) VALUES ('OM-GUARD-1', ?, 'guru', 49000, 'pending', ?)")
+		.prepare("INSERT INTO invoices (number, host_id, plan, amount, status, created_at) VALUES ('OM-GUARD-1', ?, 'paket2', 49000, 'pending', ?)")
 		.run(hostId, NOW);
-	const body = JSON.stringify({ order: { invoice_number: "OM-GUARD-1", amount: 49000 }, transaction: { status: "SUCCESS" }, channel: { id: "QRIS" } });
+	const body = notifyBody("OM-GUARD-1", 49000);
 
 	// Wrong secret → 401, nothing changes.
 	const bad = signedNotify(body, { secret: "wrong-secret" });
 	const r401 = handleDokuNotification(bad.raw, bad.headers, CFG, NOW);
 	assert.equal(r401.ok, false);
 	if (!r401.ok) assert.equal(r401.status, 401);
-	// Wrong target path → 401 (DOKU signs the registered URL's path).
+	// Wrong target path → 401 (DOKU signs the notification URL's path).
 	const wrongTarget = signedNotify(body, { target: "/api/billing/doku/" });
 	const rTarget = handleDokuNotification(wrongTarget.raw, wrongTarget.headers, CFG, NOW);
 	assert.equal(rTarget.ok, false);
+	// The same signature verifies when the request arrives on its real path (/api/billing/doku/notify).
+	const rightTarget = signedNotify(body);
+	const rOk = handleDokuNotification(rightTarget.raw, rightTarget.headers, CFG, NOW, "/api/billing/doku/notify");
+	assert.equal(rOk.ok, true);
+	if (rOk.ok) assert.equal(rOk.body.granted, true);
+	assert.equal(hostCreditBalance(hostId), 300);
 	assert.equal(hostEntitlement(hostId, NOW).plan, "free");
 
-	// Valid signature but a cheaper amount than the invoice → no grant.
-	const cheap = JSON.stringify({ order: { invoice_number: "OM-GUARD-1", amount: 1000 }, transaction: { status: "SUCCESS" } });
+	// A second invoice: valid signature but a cheaper amount → no grant.
+	roomDb()
+		.prepare("INSERT INTO invoices (number, host_id, plan, amount, status, created_at) VALUES ('OM-GUARD-2', ?, 'paket1', 19000, 'pending', ?)")
+		.run(hostId, NOW);
+	const cheap = notifyBody("OM-GUARD-2", 1000);
 	const rCheap = handleDokuNotification(signedNotify(cheap).raw, signedNotify(cheap).headers, CFG, NOW);
 	assert.equal(rCheap.ok, true);
 	if (rCheap.ok) assert.equal(rCheap.body.granted, false);
-	assert.equal(invoiceByNumber("OM-GUARD-1")!.status, "pending");
+	assert.equal(invoiceByNumber("OM-GUARD-2")!.status, "pending");
 	assert.equal(markInvoicePaid("OM-NOPE", 49000, NOW).granted, false);
+	assert.equal(hostCreditBalance(hostId), 300);
 
 	// FAILED notification is accepted but ignored (payer may retry another channel).
-	const failed = JSON.stringify({ order: { invoice_number: "OM-GUARD-1", amount: 49000 }, transaction: { status: "FAILED" } });
+	const failed = notifyBody("OM-GUARD-2", 19000, "FAILED");
 	const rFail = handleDokuNotification(signedNotify(failed).raw, signedNotify(failed).headers, CFG, NOW);
 	assert.equal(rFail.ok, true);
 	if (rFail.ok) assert.equal(rFail.body.granted, false);
-	assert.equal(hostEntitlement(hostId, NOW).plan, "free");
+	assert.equal(hostCreditBalance(hostId), 300);
 });
 
-test("unknown plan is 400; missing credentials = 503", async () => {
+test("unknown pack is 400; missing credentials = 503", async () => {
 	const hostId = makeHost("quote@example.com");
-	const r1 = await startCheckout(hostId, "enterprise", CFG, NOW, fakeFetch().impl);
-	assert.equal(r1.ok, false);
-	if (!r1.ok) assert.equal(r1.status, 400);
+	for (const pack of ["enterprise", "free", "mandiri", "guru", "", null]) {
+		const r = await startCheckout(hostId, pack, CFG, NOW, fakeFetch().impl);
+		assert.equal(r.ok, false);
+		if (!r.ok) assert.equal(r.status, 400);
+	}
 	const unconfigured = dokuConfig({});
 	assert.deepEqual(unconfigured, { clientId: "", secret: "", base: "https://api.doku.com" });
 	assert.equal(dokuConfig({ DOKU_CLIENT_ID: '"BRN-1"', DOKU_SECRET_KEY: '"s"', DOKU_ENV: "sandbox" }).base, "https://api-sandbox.doku.com");
-	const r2 = await startCheckout(hostId, "mandiri", unconfigured, NOW, fakeFetch().impl);
+	const r2 = await startCheckout(hostId, "paket1", unconfigured, NOW, fakeFetch().impl);
 	assert.equal(r2.ok, false);
 	if (!r2.ok) assert.equal(r2.status, 503);
 });
 
-test("Guru fair-use room cap blocks only when the month's rooms reach the cap; lapsed plan falls back to free", () => {
-	const hostId = makeHost("guru@example.com");
-	assert.equal(roomQuotaExceeded(hostId, NOW), false);
-	roomDb().prepare("UPDATE hosts SET plan = 'guru', plan_until = ? WHERE id = ?").run(NOW + 10 * DAY, hostId);
-	assert.equal(hostEntitlement(hostId, NOW).limits.monthlyRooms, GURU_ROOM_CAP);
-
-	const insert = roomDb().prepare("INSERT INTO chats (chat_id, host_id, kind, created_at) VALUES (?, ?, 'teaching', ?)");
-	for (let i = 0; i < GURU_ROOM_CAP; i++) insert.run(`chat_g_${i}`, hostId, NOW - 1000);
-	// 120 rooms this month == cap → the next room is refused.
-	assert.equal(roomQuotaExceeded(hostId, NOW), true);
-	// A room created just before this month started does not count.
-	assert.equal(monthStartMs(NOW), Date.parse("2026-11-30T17:00:00Z")); // 1 Dec 00:00 WIB
-	roomDb().prepare("DELETE FROM chats WHERE chat_id LIKE 'chat_g_%'").run();
-	for (let i = 0; i < GURU_ROOM_CAP - 1; i++) insert.run(`chat_g_${i}`, hostId, NOW - 1000);
-	insert.run("chat_g_old", hostId, monthStartMs(NOW) - 1);
-	assert.equal(roomQuotaExceeded(hostId, NOW), false);
-	insert.run("chat_g_last", hostId, NOW - 10);
-	assert.equal(roomQuotaExceeded(hostId, NOW), true);
-
-	// Once the paid period lapses, the host is free again (no room cap, 60/20 back).
-	assert.equal(hostEntitlement(hostId, NOW + 11 * DAY).plan, "free");
-	assert.equal(roomQuotaExceeded(hostId, NOW + 11 * DAY), false);
-});
-
-test("entitlement acceptance: free blocked at 60/wk and 20/session with message, mandiri unlimited, plan change effective immediately", () => {
+test("free caps block at 60/wk and 20/session with clear error; credits unblock next request", () => {
 	const hostId = makeHost("accept@example.com");
 	// Free: 20 turns in one session hits the session gate with a clear message.
 	for (let i = 0; i < 20; i++) recordTurn(hostId, "chat_acc_1", NOW + i);
 	const sess = turnUsageFor(hostId, "chat_acc_1", NOW + 100);
 	assert.equal(sess.blocked, "session");
 	assert.match(turnLimitError(sess), /20\/20/);
+	assert.match(turnLimitError(sess), /isi kredit/i);
 	// Spread to 60 in the week across sessions → weekly gate with a clear message.
 	for (let i = 0; i < 40; i++) recordTurn(hostId, "chat_acc_2", NOW + 1000 + i);
 	const week = turnUsageFor(hostId, "chat_acc_3", NOW + 5000);
 	assert.equal(week.weekly.used, 60);
 	assert.equal(week.blocked, "week");
 	assert.match(turnLimitError(week), /60\/60/);
+	// Wall copy matches marketing §2.
+	const wall = turnWallCopy(week)!;
+	assert.match(wall.title, /Kuota minggu ini habis \(60\/60 giliran AI\)/);
+	assert.match(wall.body, /Kembali Senin, 00\.00 WIB — atau isi kredit untuk lanjut sekarang\./);
+	const sessWall = turnWallCopy(buildTurnUsage(0, 20, NOW))!;
+	assert.match(sessWall.title, /Sesi ini sudah 20\/20 giliran/);
+	assert.match(sessWall.body, /Mulai sesi baru, atau isi kredit\./);
 
-	// Plan change (mandiri) takes effect on the very next check — no restart/cache.
-	roomDb().prepare("UPDATE hosts SET plan = 'mandiri', plan_until = ? WHERE id = ?").run(NOW + 30 * DAY, hostId);
-	assert.equal(hostEntitlement(hostId, NOW + 5001).plan, "mandiri");
+	// Buying credits (webhook grant) takes effect on the very next request — no cache.
+	grantCredits(hostId, 3, "pack", "OM-ACCEPT-1", NOW + 5001);
 	assert.equal(turnUsageFor(hostId, "chat_acc_3", NOW + 5001).blocked, null);
-	// Downgrade back to free is immediate too.
-	roomDb().prepare("UPDATE hosts SET plan = 'free', plan_until = NULL WHERE id = ?").run(hostId);
-	assert.equal(turnUsageFor(hostId, "chat_acc_3", NOW + 5002).blocked, "week");
+	assert.equal(meterTurn(hostId, "chat_acc_3", NOW + 5001), "credit");
+	assert.equal(meterTurn(hostId, "chat_acc_3", NOW + 5002), "credit");
+	assert.equal(meterTurn(hostId, "chat_acc_3", NOW + 5003), "credit");
+	// Spent out → the weekly cap blocks again on the next request.
+	assert.equal(turnUsageFor(hostId, "chat_acc_3", NOW + 5004).blocked, "week");
 
-	// Guru: rooms_limit override tightens the monthly room cap; 120 default hard cap.
-	roomDb().prepare("UPDATE hosts SET plan = 'guru', plan_until = ?, rooms_limit = 2 WHERE id = ?").run(NOW + 30 * DAY, hostId);
-	assert.equal(hostEntitlement(hostId, NOW + 5003).limits.monthlyRooms, 2);
+	// Per-account rooms_limit override is the only room cap left (no plan caps).
+	roomDb().prepare("UPDATE hosts SET rooms_limit = 2 WHERE id = ?").run(hostId);
+	assert.equal(hostEntitlement(hostId, NOW + 5005).limits.monthlyRooms, 2);
 	const ins = roomDb().prepare("INSERT INTO chats (chat_id, host_id, kind, created_at) VALUES (?, ?, 'teaching', ?)");
 	ins.run("chat_acc_r1", hostId, NOW);
 	ins.run("chat_acc_r2", hostId, NOW);
-	assert.equal(roomQuotaExceeded(hostId, NOW + 5004), true);
+	assert.equal(roomQuotaExceeded(hostId, NOW + 5006), true);
 	roomDb().prepare("UPDATE hosts SET rooms_limit = 3 WHERE id = ?").run(hostId);
-	assert.equal(roomQuotaExceeded(hostId, NOW + 5005), false);
-	assert.equal(paidPlan("enterprise"), null);
+	assert.equal(roomQuotaExceeded(hostId, NOW + 5007), false);
+	roomDb().prepare("UPDATE hosts SET rooms_limit = NULL WHERE id = ?").run(hostId);
+	assert.equal(hostEntitlement(hostId, NOW + 5008).limits.monthlyRooms, null);
 });
 
-test("checkout return URL, billing status fields (roomsUsed/roomCap/open.expiresAt/open.state), expired invoice mints fresh", async () => {
+test("return URL is the DB-backed return route; status fields; expired invoice remints", async () => {
 	const hostId = makeHost("status@example.com");
-	roomDb().prepare("UPDATE hosts SET plan = 'guru', plan_until = ? WHERE id = ?").run(NOW + 30 * DAY, hostId);
-	roomDb().prepare("INSERT INTO chats (chat_id, host_id, kind, created_at) VALUES ('chat_status_1', ?, 'teaching', ?)").run(hostId, NOW);
-
 	const mock = fakeFetch();
-	const first = await startCheckout(hostId, "guru", CFG, NOW, mock.impl);
+	const first = await startCheckout(hostId, "paket2", CFG, NOW, mock.impl);
 	assert.equal(first.ok, true);
 	if (!first.ok) return;
 	assert.equal(mock.calls.length, 1);
-	// DOKU result page links back to our page with the invoice number.
-	assert.equal(returnUrlFor(first.number, "https://kuis2.fitrafep.com/"), `https://kuis2.fitrafep.com/billing/selesai?number=${first.number}`);
-	assert.match(mock.calls[0]!.body, /"callback_url_result":"https:\/\/kuis2\.fitrafep\.com\/billing\/selesai\?number=OM-/);
-	// The callback URL is inside the signed body/digest.
-	assert.equal(
-		mock.calls[0]!.headers["signature"],
-		dokuSignature(CFG.secret, signatureComponent(CFG.clientId, mock.calls[0]!.headers["request-id"]!, mock.calls[0]!.headers["request-timestamp"]!, DOKU_PAYMENT_TARGET, digestBody(mock.calls[0]!.body))),
-	);
+	// DOKU result page sends the payer to our return route (which reads the DB).
+	assert.equal(returnUrlFor(first.number, "https://kuis2.fitrafep.com/"), `https://kuis2.fitrafep.com/api/billing/doku/return?number=${first.number}`);
 
 	const live = billingStatus(hostId, CFG, NOW + 1000);
-	assert.equal(live.plan, "guru");
 	assert.equal(live.configured, true);
-	assert.equal(live.roomsUsed, 1);
-	assert.equal(live.roomCap, 120);
+	assert.equal(live.credits, 0);
 	assert.equal(live.open!.number, first.number);
-	assert.equal(live.open!.expiresAt, NOW + 24 * 60 * 60 * 1000);
+	assert.equal(live.open!.pack, "paket2");
+	assert.equal(live.open!.turns, 300);
+	assert.equal(live.open!.amount, 49000);
+	assert.equal(live.open!.expiresAt, NOW + DUE_MS);
 	assert.equal(live.open!.state, "pending");
 
 	// Past the 24 h DOKU window the invoice is expired and cannot be handed back.
-	const later = NOW + 24 * 60 * 60 * 1000 + 1;
+	const later = NOW + DUE_MS + 1;
 	assert.equal(billingStatus(hostId, CFG, later).open!.state, "expired");
-	const fresh = await startCheckout(hostId, "guru", CFG, later, mock.impl);
+	const fresh = await startCheckout(hostId, "paket2", CFG, later, mock.impl);
 	assert.equal(fresh.ok, true);
 	if (!fresh.ok) return;
 	assert.notEqual(fresh.number, first.number);
 	assert.equal(mock.calls.length, 2);
 	assert.equal(invoiceByNumber(first.number)!.status, "expired");
-});
-
-test("pre-gate copy: no bare 'tanpa batas', no vendor name, no PPN claim", async () => {
-	const { PRICE_TABLE_COPY } = await import("../src/core/plans.ts");
-	const all = [PRICE_TABLE_COPY.title, PRICE_TABLE_COPY.note, PRICE_TABLE_COPY.fairUse, ...PLANS.flatMap((p) => [p.name, p.priceLabel, p.tagline])].join("\n");
-	assert.doesNotMatch(all, /tanpa batas/i);
-	assert.doesNotMatch(all, /doku/i);
-	assert.doesNotMatch(all, /ppn/i);
+	assert.equal(invoiceState(first.number)!.status, "expired");
 });

@@ -24,11 +24,18 @@ export function hostCreditBalance(hostId: string): number {
 	return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-/** Add prepaid turns to a host (pack purchase / manual grant). Returns the new balance. */
+/** Add prepaid turns to a host (pack purchase / manual grant). Returns the new balance.
+ * A pack grant is keyed by its invoice ref — replaying the same ref is a no-op
+ * (UNIQUE credit_ledger_pack_ref, see rooms.ts). */
 export function grantCredits(hostId: string, amount: number, reason = "pack", ref = "", now = Date.now()): number {
 	const delta = Math.floor(Number(amount));
 	if (!Number.isFinite(delta) || delta <= 0) return hostCreditBalance(hostId);
-	roomDb().prepare("INSERT INTO credit_ledger (host_id, delta, reason, ref, created_at) VALUES (?, ?, ?, ?, ?)").run(hostId, delta, reason, ref, now);
+	try {
+		roomDb().prepare("INSERT INTO credit_ledger (host_id, delta, reason, ref, created_at) VALUES (?, ?, ?, ?, ?)").run(hostId, delta, reason, ref, now);
+	} catch (err) {
+		if (reason !== "pack") throw err;
+		// Already granted for this invoice.
+	}
 	return hostCreditBalance(hostId);
 }
 

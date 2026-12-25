@@ -75,18 +75,22 @@ export function buildTurnUsage(
 export const FREE_PLAN_COPY =
 	`Gratis: ${TURN_LIMITS.weekly} giliran AI/minggu · ${TURN_LIMITS.perSession} per sesi. Reset ${TURN_LIMITS.resetLabel}.`;
 
-/** In-room upgrade wall copy with the live counters (60/60, 20/20). */
+/** Marketing §2 writes the reset as "Senin, 00.00 WIB"; derived from resetLabel. */
+const RESET_COPY = TURN_LIMITS.resetLabel.replace(/^(\S+) (\d{2}):(\d{2})/, "$1, $2.$3");
+
+/** In-room turn wall copy with the live counters (60/60, 20/20) — marketing
+ * §2 (t_f27847c4/paket-copy-v2-nosekolah.md). */
 export function turnWallCopy(usage: TurnQuota): TurnWallCopy | null {
 	if (!usage.blocked) return null;
 	if (usage.blocked === "week") {
 		return {
-			title: `Batas mingguan tercapai — ${usage.weekly.used}/${usage.weekly.limit}`,
-			body: `Gratis: ${usage.weekly.used}/${usage.weekly.limit} giliran AI minggu ini. Reset ${TURN_LIMITS.resetLabel}.`,
+			title: `Kuota minggu ini habis (${usage.weekly.used}/${usage.weekly.limit} giliran AI)`,
+			body: `Kembali ${RESET_COPY} — atau isi kredit untuk lanjut sekarang.`,
 		};
 	}
 	return {
-		title: `Batas sesi tercapai — ${usage.session.used}/${usage.session.limit}`,
-		body: `Gratis: ${usage.session.used}/${usage.session.limit} giliran AI di sesi ini. Mulai sesi baru untuk lanjut.`,
+		title: `Sesi ini sudah ${usage.session.used}/${usage.session.limit} giliran`,
+		body: "Mulai sesi baru, atau isi kredit.",
 	};
 }
 
@@ -143,8 +147,8 @@ export function turnUsageRow(usage: TurnQuota, credit: TurnCredit = usage.credit
 /** Machine-readable refusal message for the 402 turn_limit envelope. */
 export function turnLimitError(usage: TurnQuota): string {
 	return usage.blocked === "week"
-		? `Batas gratis mingguan tercapai (${usage.weekly.used}/${usage.weekly.limit} giliran). Reset ${TURN_LIMITS.resetLabel}.`
-		: `Batas gratis sesi tercapai (${usage.session.used}/${usage.session.limit} giliran). Mulai sesi baru untuk lanjut.`;
+		? `Kuota minggu ini habis (${usage.weekly.used}/${usage.weekly.limit} giliran AI). Kembali ${RESET_COPY} — atau isi kredit untuk lanjut sekarang.`
+		: `Sesi ini sudah ${usage.session.used}/${usage.session.limit} giliran. Mulai sesi baru, atau isi kredit.`;
 }
 
 /** ONE turn = ONE user-visible assistant reply: any persisted assistant

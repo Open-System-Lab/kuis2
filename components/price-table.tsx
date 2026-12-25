@@ -6,15 +6,15 @@ import type { PlanDef } from "@/src/core/plans";
 interface PricePayload {
 	checkoutReady?: boolean;
 	plans?: PlanDef[];
-	priceCopy?: { title: string; note: string; fairUse: string };
+	priceCopy?: { title: string; note: string; perTurn: string; footnote: string; cta: string };
 }
 
-/** POST /api/billing/checkout → redirect to the DOKU QRIS checkout page. */
-export async function beginCheckout(plan: string): Promise<void> {
+/** POST /api/billing/checkout { pack } → redirect to the DOKU QRIS checkout page. */
+export async function beginCheckout(pack: string): Promise<void> {
 	const res = await fetch("/api/billing/checkout", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ plan }),
+		body: JSON.stringify({ pack }),
 	});
 	if (res.status === 401) {
 		window.location.href = "/login";
@@ -25,7 +25,7 @@ export async function beginCheckout(plan: string): Promise<void> {
 	window.location.href = body.url;
 }
 
-export function CheckoutButton({ plan, className }: { plan: PlanDef; className?: string }) {
+export function CheckoutButton({ plan, label = "Isi kredit", className }: { plan: PlanDef; label?: string; className?: string }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	if (!plan.selfServe) return null;
@@ -43,16 +43,16 @@ export function CheckoutButton({ plan, className }: { plan: PlanDef; className?:
 				}}
 				className={className ?? "min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"}
 			>
-				{busy ? "Membuka QRIS…" : `Bayar QRIS · ${plan.priceLabel}`}
+				{busy ? "Membuka QRIS…" : label}
 			</button>
 			{error && <span className="text-xs text-red-400" role="alert">{error}</span>}
 		</span>
 	);
 }
 
-/** Price table rendered on /login + /signup, copy from src/core/plans.ts.
- * Hidden until DOKU checkout is configured (checkoutReady from /api/limits) so
- * no dead "Bayar QRIS" button or pre-gate price ever shows. */
+/** Prepaid credit-pack table (t_f27847c4/paket-copy-v2-nosekolah.md §1), copy
+ * from src/core/plans.ts. Hidden until DOKU checkout is configured
+ * (checkoutReady from /api/limits) so no dead button or pre-gate price shows. */
 export function PriceTable() {
 	const [data, setData] = useState<PricePayload | null>(null);
 	useEffect(() => {
@@ -61,27 +61,43 @@ export function PriceTable() {
 			.then((payload: PricePayload | null) => setData(payload))
 			.catch(() => {});
 	}, []);
-	// Server sends public plans/copy + checkoutReady.
 	if (!data?.checkoutReady || !data.plans || !data.priceCopy) return null;
 	const plans = data.plans;
 	const copy = data.priceCopy;
 	return (
 		<section className="mt-6 w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={copy.title}>
 			<h2 className="font-title text-lg tracking-tight">{copy.title}</h2>
-			<ul className="mt-3 flex flex-col gap-3">
-				{plans.map((plan) => (
-					<li key={plan.id} className="flex flex-col gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
-						<div className="flex items-baseline justify-between gap-2">
-							<span className="text-sm font-medium text-foreground">{plan.name}</span>
-							<span className="text-sm text-muted-foreground">{plan.priceLabel}</span>
+			<p className="mt-1 text-xs text-muted-foreground">{copy.note}</p>
+			<table className="mt-3 w-full text-sm">
+				<thead>
+					<tr className="text-xs text-muted-foreground">
+						<th className="text-left font-normal" />
+						<th className="text-right font-normal">Harga</th>
+						<th className="pl-3 text-right font-normal">Giliran AI</th>
+					</tr>
+				</thead>
+				<tbody>
+					{plans.map((plan) => (
+						<tr key={plan.id} className="border-t border-border">
+							<td className="py-2 text-sm font-medium text-foreground">{plan.name}</td>
+							<td className="py-2 text-right text-sm text-muted-foreground">{plan.priceLabel}</td>
+							<td className="py-2 pl-3 text-right text-xs text-muted-foreground">{plan.turns === null ? plan.tagline : `${plan.turns} giliran`}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			<div className="mt-3 flex flex-col gap-2">
+				{plans
+					.filter((plan) => plan.selfServe)
+					.map((plan) => (
+						<div key={plan.id} className="flex items-center justify-between gap-2">
+							<span className="text-xs text-muted-foreground">{plan.name} · {plan.priceLabel}</span>
+							<CheckoutButton plan={plan} label={copy.cta} className="min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50" />
 						</div>
-						<p className="text-xs text-muted-foreground">{plan.tagline}</p>
-						{plan.selfServe && <CheckoutButton plan={plan} className="mt-1 min-h-9 self-start rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50" />}
-					</li>
-				))}
-			</ul>
-			<p className="mt-3 text-xs text-muted-foreground">{copy.fairUse}</p>
-			<p className="mt-2 text-xs text-muted-foreground">{copy.note}</p>
+					))}
+			</div>
+			<p className="mt-3 text-xs text-muted-foreground">{copy.perTurn}</p>
+			<p className="mt-2 text-xs text-muted-foreground">{copy.footnote}</p>
 		</section>
 	);
 }

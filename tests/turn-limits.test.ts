@@ -205,18 +205,19 @@ test("turn gate meters free quota first, then spends credits past the 20/session
 	assert.equal(turnUsageFor("host_credit_c", "chat_credit_c9", now + 62).blocked, "week");
 });
 
-test("paid unlimited plans never spend credits", () => {
+test("free caps stand alone: credits are the only paid entitlement", () => {
 	const now = Date.parse("2026-12-19T12:00:00Z");
 	const id = "host_credit_paid";
-	roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status, plan, plan_until) VALUES (?, ?, 'x', 'Paid', ?, 'active', 'mandiri', ?)")
+	roomDb().prepare("INSERT INTO hosts (id, email, password_hash, display_name, created_at, status, plan, plan_until) VALUES (?, ?, 'x', 'Legacy', ?, 'active', 'mandiri', ?)")
 		.run(id, "paid@example.test", now, now + 30 * DAY);
 	grantCredits(id, 5, "pack", "OM-TEST-5", now);
 	assert.equal(meterTurn(id, "chat_paid", now), "free");
 	assert.equal(hostCreditBalance(id), 5);
 	const usage = turnUsageFor(id, "chat_paid", now + 1);
-	assert.equal(usage.weekly.limit, null);
-	assert.equal(usage.session.limit, null);
+	// Legacy hosts.plan no longer grants unlimited turns — the free caps still apply.
+	assert.equal(usage.weekly.limit, 60);
+	assert.equal(usage.session.limit, 20);
 	assert.equal(usage.blocked, null);
 	assert.equal(usage.credit, 5);
-	assert.equal(turnUsageRow(usage), "Kredit: 5 giliran");
+	assert.equal(turnUsageRow(usage), "1/60 giliran AI minggu ini · reset Senin 00:00 WIB · Kredit: 5 giliran");
 });

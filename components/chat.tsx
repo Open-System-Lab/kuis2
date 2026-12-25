@@ -280,7 +280,7 @@ export function TurnWall({ copy, checkoutReady = false, plans = [] }: { copy: Tu
 			{checkoutReady && (
 				<div className="mt-1 flex flex-wrap gap-2">
 					{plans.filter((plan) => plan.selfServe).map((plan) => (
-						<CheckoutButton key={plan.id} plan={plan} className="min-h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50" />
+						<CheckoutButton key={plan.id} plan={plan} label={`Isi kredit · ${plan.priceLabel}`} className="min-h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50" />
 					))}
 				</div>
 			)}

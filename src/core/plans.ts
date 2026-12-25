@@ -1,26 +1,15 @@
 /**
- * ONE source of truth for paid plans: prices, entitlement limits, the Guru
- * monthly fair-use room cap, and the price-table copy (/login, /signup,
- * in-room upgrade wall, /api/limits, /api/billing). Never hardcode 29.000 or
- * 49.000 anywhere else.
+ * ONE source of truth for paid credit packs (owner decision 2026-12-20):
+ * prepaid, one-time QRIS, no subscriptions, credits never expire. The free
+ * tier stays 60 turns/week + 20/session (src/core/turn-limits.ts); credits
+ * are spent only once a free cap is reached and bypass both caps.
  *
- * Open inputs (t_94723753): PKP y/n decides whether Guru fair use is 120 rooms
- * (non-PKP, default here) or 100 rooms / 55k (PKP) — change GURU_ROOM_CAP and
- * the guru price below; marketing copy (t_5b019b59) edits the `tagline`s.
+ * Copy: t_f27847c4/paket-copy-v2-nosekolah.md (canonical, no Sekolah tier).
  */
 import { TURN_LIMITS } from "./turn-limits.ts";
 
-export type PlanId = "free" | "mandiri" | "guru";
-export type PaidPlanId = "mandiri" | "guru";
-
-/** Guru fair-use rooms per calendar month (WIB) — the published allowance. */
-export const GURU_FAIR_USE = 100;
-/** Hard technical cap enforced in code (headroom above fair use). */
-export const GURU_ROOM_CAP = 120;
-
-/** One paid period = 30 days from payment (or from the end of the current period). */
-export const PLAN_MONTH_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export type PlanId = "free" | "paket1" | "paket2" | "paket3";
+export type PackId = Exclude<PlanId, "free">;
 
 export interface PlanLimits {
 	weekly: number | null;
@@ -31,61 +20,52 @@ export interface PlanLimits {
 export interface PlanDef {
 	id: PlanId;
 	name: string;
-	/** IDR per month; `null` = quote-only (no self-serve checkout). */
+	/** IDR, one-time. `null` = not for sale. */
 	priceIdr: number | null;
 	priceLabel: string;
+	/** Prepaid turns granted by one purchase; `null` for the free tier. */
+	turns: number | null;
 	tagline: string;
-	limits: PlanLimits;
-	/** True when the plan can be bought with QRIS checkout right now. */
+	/** True when the pack can be bought with QRIS checkout right now. */
 	selfServe: boolean;
 }
 
 export const UNLIMITED: PlanLimits = { weekly: null, perSession: null, monthlyRooms: null };
+export const FREE_LIMITS: PlanLimits = {
+	weekly: TURN_LIMITS.weekly,
+	perSession: TURN_LIMITS.perSession,
+	monthlyRooms: null,
+};
 
 export const PLANS: readonly PlanDef[] = [
 	{
 		id: "free",
 		name: "Gratis",
 		priceIdr: 0,
-		priceLabel: "Rp0",
-		tagline: `Belajar mandiri dan ruang kelas live dengan ${TURN_LIMITS.weekly} giliran AI tiap minggu.`,
-		limits: { weekly: TURN_LIMITS.weekly, perSession: TURN_LIMITS.perSession, monthlyRooms: null },
+		priceLabel: "Rp 0",
+		turns: null,
+		tagline: `${TURN_LIMITS.weekly} giliran/minggu · maks ${TURN_LIMITS.perSession} per sesi`,
 		selfServe: false,
 	},
-	{
-		id: "mandiri",
-		name: "Mandiri",
-		priceIdr: 29_000,
-		priceLabel: "Rp29.000/bln",
-		tagline: "Latihan mandiri dengan giliran AI sesuai paket.",
-		limits: { weekly: null, perSession: null, monthlyRooms: null },
-		selfServe: true,
-	},
-	{
-		id: "guru",
-		name: "Guru",
-		priceIdr: 49_000,
-		priceLabel: "Rp49.000/bln",
-		tagline: "Ruang kelas live; pemakaian wajar berlaku.",
-		limits: { weekly: null, perSession: null, monthlyRooms: GURU_ROOM_CAP },
-		selfServe: true,
-	},
+	{ id: "paket1", name: "Paket 1", priceIdr: 19_000, priceLabel: "Rp 19.000", turns: 100, tagline: "100 giliran", selfServe: true },
+	{ id: "paket2", name: "Paket 2", priceIdr: 49_000, priceLabel: "Rp 49.000", turns: 300, tagline: "300 giliran", selfServe: true },
+	{ id: "paket3", name: "Paket 3", priceIdr: 99_000, priceLabel: "Rp 99.000", turns: 700, tagline: "700 giliran", selfServe: true },
 ];
 
-/** Marketing copy (t_6c7027d6), non-PKP variant. No numeric room cap until
- * PKP/cap is decided (t_e1a5ad8e). */
+/** Marketing copy — t_f27847c4/paket-copy-v2-nosekolah.md §1. */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
-	note: "Paket aktif 30 hari sejak pembayaran.",
-	fairUse: "Fair use ruang kelas live (paket Guru) dihitung per ruang yang dibuat, per bulan kalender WIB.",
+	note: "Sekali bayar. Kredit tidak hangus.",
+	perTurn: "Makin besar paketnya, makin murah per giliran: Rp 190 → Rp 164 → Rp 141.",
+	footnote:
+		"Satu giliran = satu balasan AI, termasuk balasan otomatis. Bayar sekali lewat QRIS, tidak diperpanjang otomatis. Kuota gratis mingguan dipakai lebih dulu; kredit dipakai saat kuota gratis habis.",
+	cta: "Isi kredit",
 } as const;
 
-/** Plans visible to the public/price UI (all plans). */
 export function publicPlans(): readonly PlanDef[] {
 	return PLANS;
 }
 
-/** Public price-table copy. */
 export function publicPriceCopy() {
 	return PRICE_TABLE_COPY;
 }
@@ -94,28 +74,15 @@ export function planById(id: string | null | undefined): PlanDef | undefined {
 	return PLANS.find((p) => p.id === id);
 }
 
-export function paidPlan(id: string | null | undefined): PlanDef & { id: PaidPlanId; priceIdr: number } | null {
+/** A sellable prepaid pack (price + turns both present). */
+export function packDef(id: string | null | undefined): PlanDef & { id: PackId; priceIdr: number; turns: number } | null {
 	const p = planById(id);
-	if (!p || !p.selfServe || p.priceIdr === null || p.id === "free") return null;
-	return p as PlanDef & { id: PaidPlanId; priceIdr: number };
+	if (!p || !p.selfServe || p.id === "free" || p.priceIdr === null || p.turns === null) return null;
+	return p as PlanDef & { id: PackId; priceIdr: number; turns: number };
 }
 
-/** A paid plan whose period has lapsed is effectively free again. */
-export function effectivePlan(plan: unknown, planUntil: unknown, now: number): PlanId {
-	const p = planById(typeof plan === "string" ? plan : null);
-	if (!p || p.id === "free") return "free";
-	const until = Number(planUntil ?? 0);
-	return Number.isFinite(until) && until > now ? p.id : "free";
-}
-
-export function limitsForPlan(id: PlanId): PlanLimits {
-	return planById(id)?.limits ?? UNLIMITED;
-}
-
-/** Extend from the current period end when it is still running on the same plan. */
-export function nextPlanUntil(currentPlan: string | null | undefined, currentUntil: number | null | undefined, paidPlanId: PlanId, now: number): number {
-	const base = currentPlan === paidPlanId && Number(currentUntil ?? 0) > now ? Number(currentUntil) : now;
-	return base + PLAN_MONTH_DAYS * DAY_MS;
+export function limitsForPlan(_id: PlanId): PlanLimits {
+	return FREE_LIMITS;
 }
 
 const WIB_OFFSET_MS = TURN_LIMITS.tzOffsetMinutes * 60_000;

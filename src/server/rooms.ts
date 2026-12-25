@@ -14,7 +14,7 @@ import { pendingQuestionOf, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { parseQuestionInput } from "../core/tool-parts.ts";
 import { dismissedAnswer, questionDisplayOptions, resolveCorrect, type QuizOption } from "../core/question-core.ts";
-import { UNLIMITED, effectivePlan, limitsForPlan, monthStartMs, type PlanId, type PlanLimits } from "../core/plans.ts";
+import { FREE_LIMITS, UNLIMITED, monthStartMs, type PlanId, type PlanLimits } from "../core/plans.ts";
 
 export type RoomKind = "quiz" | "ask" | "explain";
 export interface RoomOption { letter: string; label: string; value: string }
@@ -159,6 +159,7 @@ export function roomDb(): DatabaseSync {
 			created_at INTEGER NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS credit_ledger_host ON credit_ledger (host_id);
+		CREATE UNIQUE INDEX IF NOT EXISTS credit_ledger_pack_ref ON credit_ledger (ref) WHERE reason = 'pack';
 		CREATE TABLE IF NOT EXISTS billing_events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			number TEXT NOT NULL,
@@ -348,22 +349,21 @@ export interface HostEntitlement {
 	limits: PlanLimits;
 }
 
-/** The host's effective entitlement right now (lapsed paid periods fall back to free). */
-export function hostEntitlement(hostId: string, now = Date.now()): HostEntitlement {
+/** The host's entitlement right now: role (admin = unlimited) + the free caps.
+ * Paid access is prepaid credits (credit_ledger), never a plan period; legacy
+ * hosts.plan/plan_until values are ignored. */
+export function hostEntitlement(hostId: string, _now = Date.now()): HostEntitlement {
 	// Env-password break-glass admin has no hosts row and is never metered.
 	if (hostId === "breakglass") return { plan: "free", planUntil: null, role: "admin", limits: UNLIMITED };
-	const r = roomDb().prepare("SELECT plan, plan_until, role, rooms_limit FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
-	const plan = effectivePlan(r?.plan, r?.plan_until, now);
+	const r = roomDb().prepare("SELECT role, rooms_limit FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
 	const role = typeof r?.role === "string" ? r.role : "host";
-	const until = r?.plan_until === null || r?.plan_until === undefined ? null : Number(r.plan_until);
-	const limits = limitsForPlan(plan);
-	// Per-account rooms_limit overrides the plan's monthly room cap (null = plan default).
+	// Per-account rooms_limit is an explicit operator grant (null = no room cap).
 	const override = r?.rooms_limit === null || r?.rooms_limit === undefined ? null : Number(r.rooms_limit);
 	return {
-		plan,
-		planUntil: until,
+		plan: "free",
+		planUntil: null,
 		role,
-		limits: role === "admin" ? UNLIMITED : { ...limits, monthlyRooms: override ?? limits.monthlyRooms },
+		limits: role === "admin" ? UNLIMITED : { ...FREE_LIMITS, monthlyRooms: override },
 	};
 }
 
@@ -373,7 +373,7 @@ export function roomsUsedThisMonth(hostId: string, now = Date.now()): number {
 	return Number(row?.n ?? 0);
 }
 
-/** Guru fair-use cap: rooms (= chats, which outlive the 24 h room purge) this calendar month. */
+/** Per-account rooms cap override (hosts.rooms_limit): rooms (= chats, which outlive the 24 h room purge) this calendar month. */
 export function roomQuotaExceeded(hostId: string, now = Date.now()): boolean {
 	const cap = hostEntitlement(hostId, now).limits.monthlyRooms;
 	if (cap === null) return false;

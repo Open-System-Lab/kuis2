@@ -170,7 +170,7 @@ export function adminMetrics(now = Date.now()): AdminMetrics {
 		const paidAll = db.prepare("SELECT count(*) AS n, coalesce(sum(amount), 0) AS idr FROM invoices WHERE status = 'paid'").get() as { n?: unknown; idr?: unknown };
 		const packs = (db.prepare("SELECT plan, count(*) AS n, coalesce(sum(amount), 0) AS idr FROM invoices WHERE status = 'paid' GROUP BY plan ORDER BY n DESC").all() as { plan: unknown; n?: unknown; idr?: unknown }[])
 			.map((r) => ({ plan: String(r.plan), n: num(r.n), idr: num(r.idr) }));
-		const redeemedHosts = num((db.prepare("SELECT count(*) AS n FROM hosts WHERE plan <> 'free' AND (plan_until IS NULL OR plan_until > ?)").get(now) as { n?: unknown })?.n);
+		const redeemedHosts = num((db.prepare("SELECT count(DISTINCT host_id) AS n FROM credit_ledger WHERE reason = 'pack'").get() as { n?: unknown })?.n);
 		// Webhook outcomes are logged in billing_events (see src/server/billing.ts); older rows count paid invoices as success.
 		let webhookOk = num(paidAll.n);
 		let webhookFail = 0;

@@ -1,7 +1,8 @@
 /**
- * DOKU Checkout billing (QRIS on the DOKU-hosted checkout page): mint a
- * payment link for a paid plan and turn DOKU's signed HTTP notification into
- * a paid invoice + host plan. Proven wire shape from the pitura project
+ * DOKU Checkout billing (QRIS on the DOKU-hosted checkout page) for prepaid
+ * credit packs: mint a one-time payment link, verify DOKU's signed HTTP
+ * notification, mark the invoice paid at most once and add its turns to the
+ * host's credit ledger. Proven wire shape from the pitura project
  * (work/w13-akun server-rs/src/billing.rs).
  *
  * Signature (DOKU non-SNAP "Signature Component from Request Header"):
@@ -10,22 +11,39 @@
  *                 "Client-Id:<id>\nRequest-Id:<id>\nRequest-Timestamp:<iso8601Z>\n"
  *                 + "Request-Target:<path>\nDigest:<digest>"))
  *
- * Env: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production.
+ * Env: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production,
+ *      DOKU_NOTIFY_TARGET (default /api/billing/doku/notify),
+ *      DOKU_PAYMENT_TARGET (default /checkout/v1/payment).
  */
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { roomDb, hostEntitlement, roomsUsedThisMonth } from "./rooms.ts";
-import { nextPlanUntil, paidPlan, type PaidPlanId, type PlanId } from "../core/plans.ts";
+import { roomDb } from "./rooms.ts";
+import { packDef } from "../core/plans.ts";
+import { grantCredits, hostCreditBalance } from "./turn-limits.ts";
 
-export const DOKU_NOTIFY_TARGET = "/api/billing/doku";
 export const DOKU_PAYMENT_TARGET = "/checkout/v1/payment";
+/** Path DOKU signs as Request-Target for a notification (override: DOKU_NOTIFY_TARGET). */
+export const DOKU_NOTIFY_TARGET = "/api/billing/doku/notify";
 /** 24 h payment window, DOKU's unit is minutes. */
 const DUE_MINUTES = 1440;
 const DUE_MS = DUE_MINUTES * 60_000;
 const MINT_TIMEOUT_MS = 15_000;
 
-/** Where DOKU's result page links back to ("Back to merchant" button). */
+function envTrim(env: Record<string, string | undefined>, name: string): string {
+	return String(env[name] ?? "").trim().replace(/^"(.*)"$/, "$1");
+}
+
+export function dokuNotifyTarget(env: Record<string, string | undefined> = process.env): string {
+	return envTrim(env, "DOKU_NOTIFY_TARGET") || DOKU_NOTIFY_TARGET;
+}
+
+export function dokuPaymentTarget(env: Record<string, string | undefined> = process.env): string {
+	return envTrim(env, "DOKU_PAYMENT_TARGET") || DOKU_PAYMENT_TARGET;
+}
+
+/** Where DOKU's result page sends the payer back to; the return route reads
+ * the invoice from the DB and redirects to /billing/selesai?number=. */
 export function returnUrlFor(invoiceNumber: string, base = process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com"): string {
-	return `${base.replace(/\/$/, "")}/billing/selesai?number=${encodeURIComponent(invoiceNumber)}`;
+	return `${base.replace(/\/$/, "")}/api/billing/doku/return?number=${encodeURIComponent(invoiceNumber)}`;
 }
 
 export interface DokuConfig {
@@ -35,11 +53,10 @@ export interface DokuConfig {
 }
 
 export function dokuConfig(env: Record<string, string | undefined> = process.env): DokuConfig {
-	const trim = (name: string) => String(env[name] ?? "").trim().replace(/^"(.*)"$/, "$1");
-	const sandbox = trim("DOKU_ENV").toLowerCase() === "sandbox";
+	const sandbox = envTrim(env, "DOKU_ENV").toLowerCase() === "sandbox";
 	return {
-		clientId: trim("DOKU_CLIENT_ID"),
-		secret: trim("DOKU_SECRET_KEY"),
+		clientId: envTrim(env, "DOKU_CLIENT_ID"),
+		secret: envTrim(env, "DOKU_SECRET_KEY"),
 		base: sandbox ? "https://api-sandbox.doku.com" : "https://api.doku.com",
 	};
 }
@@ -75,31 +92,32 @@ function safeEqual(a: string, b: string): boolean {
 
 // --- Invoices -------------------------------------------------------------
 
-interface InvoiceRow {
+export interface InvoiceRow {
 	id: number;
 	number: string;
-	host_id: string;
-	plan: string;
+	hostId: string;
+	/** Pack id ("paket1" | "paket2" | "paket3"); stored in the `plan` column. */
+	pack: string;
 	amount: number;
 	status: string;
-	doku_url: string;
-	doku_session: string;
-	created_at: number;
-	paid_at: number | null;
+	dokuUrl: string;
+	dokuSession: string;
+	createdAt: number;
+	paidAt: number | null;
 }
 
 function toInvoice(r: Record<string, unknown>): InvoiceRow {
 	return {
 		id: Number(r.id),
 		number: String(r.number),
-		host_id: String(r.host_id),
-		plan: String(r.plan),
+		hostId: String(r.host_id),
+		pack: String(r.plan),
 		amount: Number(r.amount),
 		status: String(r.status),
-		doku_url: String(r.doku_url ?? ""),
-		doku_session: String(r.doku_session ?? ""),
-		created_at: Number(r.created_at),
-		paid_at: r.paid_at === null || r.paid_at === undefined ? null : Number(r.paid_at),
+		dokuUrl: String(r.doku_url ?? ""),
+		dokuSession: String(r.doku_session ?? ""),
+		createdAt: Number(r.created_at),
+		paidAt: r.paid_at === null || r.paid_at === undefined ? null : Number(r.paid_at),
 	};
 }
 
@@ -119,20 +137,20 @@ function expireStaleInvoices(hostId: string, now: number): void {
 	roomDb().prepare("UPDATE invoices SET status = 'expired' WHERE host_id = ? AND status = 'pending' AND created_at <= ?").run(hostId, now - DUE_MS);
 }
 
-function openInvoice(hostId: string, plan?: string): InvoiceRow | null {
-	const r = (plan
-		? roomDb().prepare("SELECT * FROM invoices WHERE host_id = ? AND plan = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(hostId, plan)
+function openInvoice(hostId: string, pack?: string): InvoiceRow | null {
+	const r = (pack
+		? roomDb().prepare("SELECT * FROM invoices WHERE host_id = ? AND plan = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(hostId, pack)
 		: roomDb().prepare("SELECT * FROM invoices WHERE host_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(hostId)) as
 		| Record<string, unknown>
 		| undefined;
 	return r ? toInvoice(r) : null;
 }
 
-function createInvoice(hostId: string, plan: PaidPlanId, amount: number, now: number): InvoiceRow {
+function createInvoice(hostId: string, pack: string, amount: number, now: number): InvoiceRow {
 	const number = invoiceNumber(now);
 	roomDb()
 		.prepare("INSERT INTO invoices (number, host_id, plan, amount, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)")
-		.run(number, hostId, plan, amount, now);
+		.run(number, hostId, pack, amount, now);
 	return invoiceByNumber(number)!;
 }
 
@@ -140,39 +158,56 @@ function setInvoiceLink(id: number, url: string, session: string): void {
 	roomDb().prepare("UPDATE invoices SET doku_url = ?, doku_session = ? WHERE id = ?").run(url, session, id);
 }
 
+export interface InvoiceState {
+	number: string;
+	pack: string;
+	turns: number;
+	amount: number;
+	status: string;
+	paidAt: number | null;
+}
+
+/** Read one invoice from the DB (used by /api/billing?number= and the return route). */
+export function invoiceState(number: string): InvoiceState | null {
+	const inv = invoiceByNumber(number);
+	if (!inv) return null;
+	const pack = packDef(inv.pack);
+	return { number: inv.number, pack: inv.pack, turns: pack?.turns ?? 0, amount: inv.amount, status: inv.status, paidAt: inv.paidAt };
+}
+
 export interface BillingStatus {
-	plan: PlanId;
-	planUntil: number | null;
 	role: string;
 	configured: boolean;
-	roomsUsed: number;
-	roomCap: number | null;
-	open: { number: string; plan: string; amount: number; url: string; createdAt: number; expiresAt: number; state: string } | null;
+	/** Prepaid turn balance (credit_ledger sum, >= 0). */
+	credits: number;
+	open: { number: string; pack: string; turns: number; amount: number; url: string; createdAt: number; expiresAt: number; state: string } | null;
 }
 
 export function billingStatus(hostId: string, cfg = dokuConfig(), now = Date.now()): BillingStatus {
-	const ent = hostEntitlement(hostId, now);
 	const open = openInvoice(hostId);
-	const expiresAt = open ? open.created_at + DUE_MS : 0;
+	const expiresAt = open ? open.createdAt + DUE_MS : 0;
 	return {
-		plan: ent.plan,
-		planUntil: ent.planUntil,
-		role: ent.role,
+		role: hostRole(hostId),
 		configured: dokuReady(cfg),
-		roomsUsed: roomsUsedThisMonth(hostId, now),
-		roomCap: ent.limits.monthlyRooms,
+		credits: hostCreditBalance(hostId),
 		open: open
 			? {
 					number: open.number,
-					plan: open.plan,
+					pack: open.pack,
+					turns: packDef(open.pack)?.turns ?? 0,
 					amount: open.amount,
-					url: open.doku_url,
-					createdAt: open.created_at,
+					url: open.dokuUrl,
+					createdAt: open.createdAt,
 					expiresAt,
 					state: expiresAt > now ? "pending" : "expired",
 				}
 			: null,
 	};
+}
+
+function hostRole(hostId: string): string {
+	const r = roomDb().prepare("SELECT role FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
+	return typeof r?.role === "string" ? r.role : "host";
 }
 
 // --- DOKU mint ------------------------------------------------------------
@@ -183,6 +218,7 @@ export async function mintDokuLink(
 	amount: number,
 	fetchImpl: typeof fetch = fetch,
 	now = Date.now(),
+	target = dokuPaymentTarget(),
 ): Promise<{ url: string; session: string }> {
 	const body = JSON.stringify({
 		order: { amount, invoice_number: number, callback_url_result: returnUrlFor(number) },
@@ -190,17 +226,14 @@ export async function mintDokuLink(
 	});
 	const requestId = randomUUID();
 	const timestamp = dokuStamp(now);
-	const signature = dokuSignature(
-		cfg.secret,
-		signatureComponent(cfg.clientId, requestId, timestamp, DOKU_PAYMENT_TARGET, digestBody(body)),
-	);
-	const resp = await fetchImpl(`${cfg.base}${DOKU_PAYMENT_TARGET}`, {
+	const signature = dokuSignature(cfg.secret, signatureComponent(cfg.clientId, requestId, timestamp, target, digestBody(body)));
+	const resp = await fetchImpl(`${cfg.base}${target}`, {
 		method: "POST",
 		headers: {
 			"Client-Id": cfg.clientId,
 			"Request-Id": requestId,
 			"Request-Timestamp": timestamp,
-			"Request-Target": DOKU_PAYMENT_TARGET,
+			"Request-Target": target,
 			Signature: signature,
 			"Content-Type": "application/json",
 		},
@@ -220,23 +253,23 @@ export async function mintDokuLink(
 // --- Checkout -------------------------------------------------------------
 
 export type CheckoutResult =
-	| { ok: true; number: string; amount: number; url: string }
+	| { ok: true; number: string; amount: number; turns: number; url: string }
 	| { ok: false; status: number; error: string };
 
 export async function startCheckout(
 	hostId: string,
-	planInput: unknown,
+	packInput: unknown,
 	cfg: DokuConfig = dokuConfig(),
 	now = Date.now(),
 	fetchImpl: typeof fetch = fetch,
 ): Promise<CheckoutResult> {
-	const plan = paidPlan(typeof planInput === "string" ? planInput : null);
-	if (!plan) return { ok: false, status: 400, error: "Paket tidak tersedia untuk checkout mandiri" };
+	const pack = packDef(typeof packInput === "string" ? packInput : null);
+	if (!pack) return { ok: false, status: 400, error: "Paket tidak tersedia" };
 	if (!dokuReady(cfg)) return { ok: false, status: 503, error: "Pembayaran belum dikonfigurasi" };
 
 	expireStaleInvoices(hostId, now);
-	let invoice = openInvoice(hostId, plan.id) ?? createInvoice(hostId, plan.id, plan.priceIdr, now);
-	if (invoice.doku_url) return { ok: true, number: invoice.number, amount: invoice.amount, url: invoice.doku_url };
+	let invoice = openInvoice(hostId, pack.id) ?? createInvoice(hostId, pack.id, pack.priceIdr, now);
+	if (invoice.dokuUrl) return { ok: true, number: invoice.number, amount: invoice.amount, turns: pack.turns, url: invoice.dokuUrl };
 	let link: { url: string; session: string };
 	try {
 		link = await mintDokuLink(cfg, invoice.number, invoice.amount, fetchImpl, now);
@@ -246,7 +279,7 @@ export async function startCheckout(
 	}
 	setInvoiceLink(invoice.id, link.url, link.session);
 	invoice = invoiceByNumber(invoice.number)!;
-	return { ok: true, number: invoice.number, amount: invoice.amount, url: link.url };
+	return { ok: true, number: invoice.number, amount: invoice.amount, turns: pack.turns, url: link.url };
 }
 
 // --- Notification ---------------------------------------------------------
@@ -281,7 +314,7 @@ export type NotifyResult =
 	| { ok: false; status: number; error: string };
 
 /** Verify DOKU's Signature header over the raw body; constant-time compare. */
-export function verifyNotification(raw: Uint8Array, headers: Headers, cfg: DokuConfig, target = DOKU_NOTIFY_TARGET): boolean {
+export function verifyNotification(raw: Uint8Array, headers: Headers, cfg: DokuConfig, target = dokuNotifyTarget()): boolean {
 	const clientId = headers.get("client-id") ?? "";
 	const requestId = headers.get("request-id") ?? "";
 	const timestamp = headers.get("request-timestamp") ?? "";
@@ -291,38 +324,44 @@ export function verifyNotification(raw: Uint8Array, headers: Headers, cfg: DokuC
 	return safeEqual(received, expected);
 }
 
-/** Mark an invoice paid at most once and extend the host's plan 30 days. */
+/** Mark an invoice paid at most once and grant its pack's turns to the host ledger. */
 export function markInvoicePaid(
 	number: string,
 	amount: number,
 	now = Date.now(),
-): { granted: boolean; reason?: string } {
+): { granted: boolean; reason?: string; credits?: number } {
 	const invoice = invoiceByNumber(number);
 	if (!invoice) return { granted: false, reason: "unknown-invoice" };
 	if (invoice.status !== "pending") return { granted: false, reason: "already-paid" };
 	if (!Number.isFinite(amount) || amount !== invoice.amount) return { granted: false, reason: "amount-mismatch" };
-	const plan = paidPlan(invoice.plan);
-	if (!plan) return { granted: false, reason: "unknown-plan" };
+	const pack = packDef(invoice.pack);
+	if (!pack) return { granted: false, reason: "unknown-pack" };
 	const db = roomDb();
 	const res = db.prepare("UPDATE invoices SET status = 'paid', paid_at = ? WHERE number = ? AND status = 'pending'").run(now, number);
 	if (Number(res.changes) !== 1) return { granted: false, reason: "already-paid" };
-	const host = db.prepare("SELECT plan, plan_until FROM hosts WHERE id = ?").get(invoice.host_id) as Record<string, unknown> | undefined;
-	if (!host) return { granted: false, reason: "unknown-host" };
-	const until = nextPlanUntil(String(host.plan ?? "free"), host.plan_until === null || host.plan_until === undefined ? null : Number(host.plan_until), plan.id, now);
-	db.prepare("UPDATE hosts SET plan = ?, plan_until = ? WHERE id = ?").run(plan.id, until, invoice.host_id);
-	return { granted: true };
+	// credit_ledger has UNIQUE(ref) WHERE reason='pack': even a retry that got
+	// past the status guard cannot add the same invoice's turns twice.
+	grantCredits(invoice.hostId, pack.turns, "pack", invoice.number, now);
+	return { granted: true, credits: pack.turns };
 }
 
 /**
- * `POST /api/billing/doku` — unauthenticated by design; the Signature header
- * is the authentication and the digest is taken over the raw bytes.
+ * `POST /api/billing/doku[/notify]` — unauthenticated by design; the Signature
+ * header is the authentication and the digest is taken over the raw bytes.
+ * `target` is the path DOKU posted to (the path it signs as Request-Target).
  * A verified FAILED notification is ignored (payer may retry another channel).
  */
-export function handleDokuNotification(raw: Uint8Array, headers: Headers, cfg: DokuConfig = dokuConfig(), now = Date.now()): NotifyResult {
+export function handleDokuNotification(
+	raw: Uint8Array,
+	headers: Headers,
+	cfg: DokuConfig = dokuConfig(),
+	now = Date.now(),
+	target = dokuNotifyTarget(),
+): NotifyResult {
 	if (!dokuReady(cfg)) return { ok: false, status: 503, error: "Pembayaran belum dikonfigurasi" };
 	const fields = readNotifyFields(raw);
-	if (!verifyNotification(raw, headers, cfg)) {
-		console.warn(`[billing] notify refused reason=signature invoice=${fields.number} amount=${String(fields.amount)} status=${fields.status} target=${DOKU_NOTIFY_TARGET}`);
+	if (!verifyNotification(raw, headers, cfg, target)) {
+		console.warn(`[billing] notify refused reason=signature invoice=${fields.number} amount=${String(fields.amount)} status=${fields.status} target=${target}`);
 		return { ok: false, status: 401, error: "signature tidak sah" };
 	}
 	let granted = false;
