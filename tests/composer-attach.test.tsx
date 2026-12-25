@@ -175,8 +175,11 @@ describe("composer attach button", () => {
 	});
 
 	it("server render: no paperclip or file input when attach is disabled", () => {
-		const html = renderToStaticMarkup(<Composer busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend={false} />);
-		assert.doesNotMatch(html, /Attach files|attach-files|type="file"|data-file-path-input|data-file-path-default/);
+		// The flag is a module-load constant; the production build sets NEXT_PUBLIC_COMPOSER_ATTACH=0.
+		// Exercise the same gate through the component prop, and keep data-file-path-input out of the
+		// assertion: the editor keeps that marker for path insertion without the attach affordance.
+		const html = renderToStaticMarkup(<Composer attach={false} busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend={false} />);
+		assert.doesNotMatch(html, /Attach files|attach-files|type="file"/);
 		assert.ok(html.includes('aria-label="Send"'));
 	});
 
