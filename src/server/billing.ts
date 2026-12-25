@@ -43,7 +43,7 @@ export function dokuPaymentTarget(env: Record<string, string | undefined> = proc
 
 /** Where DOKU's result page sends the payer back to; the return route reads
  * the invoice from the DB and redirects to /billing/selesai?number=. */
-export function returnUrlFor(invoiceNumber: string, base = process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com"): string {
+export function returnUrlFor(invoiceNumber: string, base = process.env.KUIS2_PUBLIC_URL || "https://openmastery.app"): string {
 	return `${base.replace(/\/$/, "")}/api/billing/doku/return?number=${encodeURIComponent(invoiceNumber)}`;
 }
 

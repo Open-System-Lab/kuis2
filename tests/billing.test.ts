@@ -147,7 +147,7 @@ test("checkout mints once, webhook grants pack turns once, duplicate/replay is a
 	assert.equal(call.headers["signature"], expectedSig);
 	assert.match(call.body, /"amount":19000/);
 	assert.match(call.body, /"invoice_number":"OM-/);
-	assert.match(call.body, /"callback_url_result":"https:\/\/kuis2\.fitrafep\.com\/api\/billing\/doku\/return\?number=OM-/);
+	assert.match(call.body, /"callback_url_result":"https:\/\/openmastery\.app\/api\/billing\/doku\/return\?number=OM-/);
 	// DOKU only accepts a notification override with the configured path (/api/billing/doku); the host changes.
 	assert.match(call.body, /"additional_info":\{"override_notification_url":"https:\/\/openmastery\.app\/api\/billing\/doku"\}/);
 
