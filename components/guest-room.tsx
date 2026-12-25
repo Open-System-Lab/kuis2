@@ -191,7 +191,7 @@ export function GuestRoom({ code, title, joinUrl }: { code: string; title: strin
 						autoComplete="off"
 						className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-base outline-none focus-visible:ring-2"
 					/>
-					{joinError && <p className="mt-2 text-sm text-red-400" role="alert">{joinError}</p>}
+					{joinError && <p className="mt-2 text-sm text-error" role="alert">{joinError}</p>}
 					<button
 						type="button"
 						onClick={() => void join()}
@@ -413,7 +413,7 @@ function GuestQuestionCard({
 									"flex min-h-12 items-start gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
 									interactive ? "cursor-pointer hover:border-foreground/40" : "pointer-events-none opacity-80",
 									(isPicked || isMyPick) && "border-primary bg-primary/10",
-									isRight && "border-green-500",
+									isRight && "border-success",
 								)}
 							>
 								<span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold", (isPicked || isMyPick) && "border-primary bg-primary text-primary-foreground")}>
@@ -421,7 +421,7 @@ function GuestQuestionCard({
 								</span>
 								<span className="min-w-0 flex-1">
 									<MessageResponse>{opt.label}</MessageResponse>
-									{question.revealed && isRight && <span className="mt-1 block text-xs font-medium text-green-500">✓ correct</span>}
+									{question.revealed && isRight && <span className="mt-1 block text-xs font-medium text-success">✓ correct</span>}
 									{question.revealed && isMyPick && !isRight && <span className="mt-1 block text-xs font-medium text-muted-foreground">your pick</span>}
 								</span>
 							</button>
@@ -456,7 +456,7 @@ function GuestQuestionCard({
 						maxLength={600}
 						className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2"
 					/>
-					{error && <p className="mt-2 text-sm text-red-400" role="alert">{error}</p>}
+					{error && <p className="mt-2 text-sm text-error" role="alert">{error}</p>}
 					<button
 						type="button"
 						onClick={() => void submit()}
@@ -476,7 +476,7 @@ function GuestQuestionCard({
 						<span data-testid="my-answer-letters" className="font-mono font-semibold">{myAnswer.letters.length ? myAnswer.letters.join(", ") : (myAnswer.text ?? "—")}</span>
 						{myAnswer.confidence !== null && <span className="text-muted-foreground">{myAnswer.confidence}% sure</span>}
 						{question.revealed && correctSet.size > 0 && (
-							<span className={isCorrect ? "font-medium text-green-500" : "font-medium text-red-400"}>{isCorrect ? "✓ Correct" : "✗ Not quite"}</span>
+							<span className={isCorrect ? "font-medium text-success" : "font-medium text-error"}>{isCorrect ? "✓ Correct" : "✗ Not quite"}</span>
 						)}
 					</div>
 					{myAnswer.thinking && <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground">“{myAnswer.thinking}”</p>}
@@ -486,8 +486,8 @@ function GuestQuestionCard({
 
 			{question.revealed && question.kind !== "quiz" && question.kind !== "explain" && question.explanation && null}
 			{question.revealed && question.explanation && (
-				<div data-testid="guest-explanation" className="mt-4 rounded-lg border border-green-500/40 bg-green-500/5 p-3 text-sm">
-					<div className="mb-1 text-xs font-medium uppercase tracking-wide text-green-500">Explanation</div>
+				<div data-testid="guest-explanation" className="mt-4 rounded-lg border border-success/40 bg-success/5 p-3 text-sm">
+					<div className="mb-1 text-xs font-medium uppercase tracking-wide text-success">Explanation</div>
 					<div className="leading-relaxed"><MessageResponse>{question.explanation}</MessageResponse></div>
 				</div>
 			)}

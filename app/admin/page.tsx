@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { hostIdFromCookieHeader } from "@/src/server/host-access";
-import { isAdminHost, adminMetrics } from "@/src/server/admin";
+import { hostIdFromCookieHeader, isAdminHost, adminMetrics } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +27,8 @@ export default async function AdminPage() {
 	const k = "text-muted-foreground";
 
 	return (
-		<main data-testid="admin-page" className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+		<main data-testid="admin-page" className="h-dvh min-w-0 flex-1 overflow-y-auto">
+			<div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
 			<h1 className="font-title text-2xl tracking-tight">Admin</h1>
 			<p className="mt-1 text-xs text-muted-foreground">
 				First-party metrics from rooms.db · {new Date(m.now).toISOString().slice(0, 16).replace("T", " ")} UTC · read-only
@@ -166,6 +166,7 @@ export default async function AdminPage() {
 					</div>
 				</div>
 			</section>
+			</div>
 		</main>
 	);
 }

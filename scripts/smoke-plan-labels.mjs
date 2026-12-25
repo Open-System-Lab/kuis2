@@ -136,8 +136,10 @@ function seedData() {
 async function startServer(data) {
 	if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("No production build: run `npm run build` first.");
 	const port = await freePort();
-	const env = { ...process.env, NODE_ENV: "production", LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" };
-	server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+	const env = { ...process.env, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1", LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" };
+	// output: "standalone" — `next start` refuses this config; run the built
+	// server directly (scripts/build-server.mjs has copied static + public).
+	server = spawn(process.execPath, [path.join(".next", "standalone", "server.js")], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
 	server.stdout.on("data", (d) => (serverLogs += d));
 	server.stderr.on("data", (d) => (serverLogs += d));
 	const origin = `http://127.0.0.1:${port}`;
@@ -145,7 +147,8 @@ async function startServer(data) {
 	for (;;) {
 		if (server.exitCode !== null) throw new Error(`Server exited: ${serverLogs}`);
 		try {
-			if ((await fetch(`${origin}/api/chats`)).ok) return origin;
+			// /login is public; API routes answer 401 without a host cookie.
+			if ((await fetch(`${origin}/login`)).ok) return origin;
 		} catch {}
 		if (Date.now() > deadline) throw new Error(`Server never answered: ${serverLogs}`);
 		await new Promise((r) => setTimeout(r, 500));

@@ -32,7 +32,7 @@ export default function LoginPage() {
 							next={next}
 							microcopy="Akun yang dibuat dengan Google masuk lewat tombol ini — tanpa kata sandi."
 						/>
-						{error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+						{error && <p className="mt-3 text-sm text-error" role="alert">{error}</p>}
 					</div>
 					<PriceTable />
 					<LegalFooter />

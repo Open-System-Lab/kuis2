@@ -144,7 +144,7 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 						</button>
 						<div className="ml-auto flex shrink-0 items-center gap-1.5" data-testid="host-question-controls">
 							{q.resolved ? (
-								<span data-testid="host-question-resolved" className="text-[11px] font-medium text-green-500">Resolved ✓ — continuing…</span>
+								<span data-testid="host-question-resolved" className="text-[11px] font-medium text-success">Resolved ✓ — continuing…</span>
 							) : (
 								<>
 									<button
@@ -180,10 +180,10 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 										const pct = total > 0 ? Math.round(((d?.count ?? 0) / total) * 100) : 0;
 										const isRight = q.revealed && correctSet.has(opt.letter);
 										return (
-											<div key={opt.letter} data-letter={opt.letter} data-count={d?.count ?? 0} className={cn("flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm", isRight ? "border-green-500" : "border-border")}>
+											<div key={opt.letter} data-letter={opt.letter} data-count={d?.count ?? 0} className={cn("flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm", isRight ? "border-success" : "border-border")}>
 												<div className="flex items-start gap-3">
 													<span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold">{opt.letter}</span>
-													<span className="min-w-0 flex-1"><MessageResponse>{opt.label}</MessageResponse>{isRight && <span className="mt-1 block text-xs font-medium text-green-500">✓ correct</span>}</span>
+													<span className="min-w-0 flex-1"><MessageResponse>{opt.label}</MessageResponse>{isRight && <span className="mt-1 block text-xs font-medium text-success">✓ correct</span>}</span>
 													<span className="shrink-0 font-mono text-sm tabular-nums" data-testid={`host-count-${opt.letter}`}>{d?.count ?? 0}</span>
 												</div>
 												<div className="h-1.5 overflow-hidden rounded-full bg-background">
@@ -216,7 +216,7 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 									? "Guests answered — Reveal & continue sends the room answer to the session and shows the explanation to guests."
 									: "No guest answers yet — the question waits. Force reveal shows the explanation and advances as skipped; Skip advances without revealing."}
 							</div>
-							{error && <p className="mt-2 text-xs text-red-400" role="alert">{error}</p>}
+							{error && <p className="mt-2 text-xs text-error" role="alert">{error}</p>}
 						</>
 					)}
 				</>

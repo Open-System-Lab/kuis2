@@ -31,6 +31,7 @@
  */
 
 import { isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type DictationSettings, type ModelsSettings } from "@/src/core";
+import { isAdminHost, requestHostId } from "@/src/server";
 import {
 	SETTINGS_SECTIONS,
 	allSegmentPaths,
@@ -56,6 +57,10 @@ type AnySectionParser = (body: unknown) => SettingsBodyResult<unknown>;
 
 export async function PUT(request: Request, ctx: { params: Promise<{ section: string }> }) {
 	const { section } = await ctx.params;
+	// Provider/model sections are admin-only (one shared provider config).
+	if (section === "models" || section === "agent" || section === "chat" || section === "dictation" || section === "claudeCode") {
+		if (!isAdminHost(requestHostId(request))) return Response.json({ error: "Admin only" }, { status: 403 });
+	}
 	const parser = (SETTINGS_SECTIONS as Record<string, AnySectionParser>)[section];
 	if (!parser) {
 		return Response.json(

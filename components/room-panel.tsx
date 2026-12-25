@@ -106,7 +106,7 @@ export function RoomPanel({ chatId }: { chatId: string }) {
 						</div>
 						<button type="button" onClick={() => setOpen(false)} className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent" aria-label="Close room panel">Close</button>
 					</div>
-					{error && <p className="text-red-400" role="alert">{error}</p>}
+					{error && <p className="text-error" role="alert">{error}</p>}
 					{state && (
 						<>
 							<div className="flex items-center gap-2">

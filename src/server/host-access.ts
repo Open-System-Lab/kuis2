@@ -14,7 +14,12 @@ export function hostIdFromCookieHeader(cookieHeader: string | null): string | nu
 }
 
 export function requestHostId(req: Request): string | null {
-	return hostIdFromCookieHeader(req.headers.get("cookie"));
+	const id = hostIdFromCookieHeader(req.headers.get("cookie"));
+	if (id) return id;
+	// Test seam: npm test sets KUIS2_TEST_HOST=1; route tests call handlers
+	// directly without cookies and run as the legacy breakglass host.
+	if (process.env.NODE_ENV === "test" && process.env.KUIS2_TEST_HOST === "1") return "breakglass";
+	return null;
 }
 
 export function hostRequired(): Response {

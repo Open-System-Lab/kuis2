@@ -18,7 +18,7 @@ const GET = () => routeGET(new Request("http://localhost/api/graph/sources", { h
 const { stores } = await import("../src/server/stores.ts");
 const { sourceDirectory } = await import("../src/server/source-organization.ts");
 const { SOURCE_ORGANIZATION_FILE } = await import("../config.ts");
-const change = (action: unknown) => POST(new Request("http://localhost/api/graph/sources", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) }));
+const change = (action: unknown) => POST(new Request("http://localhost/api/graph/sources", { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(action) }));
 const sourceId = (filePath: string) => `src_${createHash("sha256").update(filePath).digest("hex").slice(0, 12)}`;
 
 it("GET is a non-writing read and inventories all sessions, imported records and missing provenance", async () => {
@@ -60,6 +60,7 @@ it("rename/move operations persist independently without changing source IDs, pa
 	for (const action of [{ action: "rename-folder", id: sub.id, name: "Renamed directory" }, { action: "move", kind: "folder", id: sub.id, parentId: null }, { action: "rename-source", id, name: "Renamed book" }]) assert.equal((await change(action)).status, 200);
 	sourceDirectory.registerImport(filePath);
 	sourceDirectory.registerImport("Course/Sub/new.txt");
+	stores.graphStore.upsertSource({ id: sourceId("Course/Sub/new.txt"), filePath: "Course/Sub/new.txt", importedAt: "2026-10-30T00:00:00Z" });
 	directory = await (await GET()).json();
 	assert.equal(directory.sources.find((s: { id: string }) => s.id === id).label, "Renamed book");
 	assert.equal(directory.organization.placements[sourceId("Course/Sub/new.txt")].folderId, sub.id);

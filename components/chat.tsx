@@ -47,12 +47,13 @@ import { createDockMorph, createDockWidthMorph } from "@/components/dock-morph";
 import { useAppearance } from "@/components/settings/appearance";
 import { dockContainerMax, layoutFontKey, questionCardGeometry, rootRem, type QuestionLayout } from "@/components/question-layout";
 import { QueuedSteersBody, type QueuedSteerLine } from "@/components/queued-steers";
-import { DictationBar, finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
+import { finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { JobsContext } from "@/components/jobs-context";
 import { StatsBar } from "@/components/stats-bar";
+import { useIsAdmin } from "@/components/admin-context";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import {
 	isProviderKeyRefusal,
@@ -304,8 +305,8 @@ export function TurnCounterPill({ role, usage, credit }: { role?: "host" | "gues
 			aria-label={model.ariaLabel}
 			className={cn(
 				"lh-no-drag flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums narrow:px-1.5",
-				model.tone === "red" && "border-red-400/60 bg-red-500/10 text-red-200",
-				model.tone === "amber" && "border-amber-300/60 bg-amber-400/10 text-amber-200",
+				model.tone === "red" && "border-error/60 bg-error/10 text-error",
+				model.tone === "amber" && "border-warning/60 bg-warning/10 text-warning",
 				model.tone === "normal" && "border-border/80 text-muted-foreground",
 			)}
 		>
@@ -801,6 +802,7 @@ export function Chat({
 	// Saved slot completeness is live, but the session's selected route
 	// comes from its own ordinary model control, never today's Strong pin.
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
+	const isAdmin = useIsAdmin();
 	const catalogRef = useRef(catalog);
 	catalogRef.current = catalog;
 	const [selectedModel, setSelectedModel] = useState<string | undefined>();
@@ -2211,10 +2213,9 @@ export function Chat({
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={setDockReserve}
-					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
-					setupCta={
+					setupCta={isAdmin ? (
 						zeroKeys ? (
 							<ZeroKeysPill onOpen={() => setSetupOpen(true)} />
 						) : (
@@ -2231,7 +2232,7 @@ export function Chat({
 								</div>
 							)
 						)
-					}
+					) : undefined}
 					composer={
 						turnWall ? (
 							<TurnWall copy={turnWall} checkoutReady={checkoutReady} plans={plans} />
@@ -2308,7 +2309,6 @@ export function Chat({
 						chatId={chatId}
 						draft={sideThread.draftFor(sideThread.state.threadId)}
 						readDraft={sideThread.draftFor.bind(null, sideThread.state.threadId)}
-						dictation={sideDictationFor(sideThread.state.threadId)}
 						onDraftChange={sideThread.saveDraft.bind(null, sideThread.state.threadId)}
 						composer={() => composerInputRef.current}
 						onAsk={(text, retry) => sideThread.ask(text, retry, sideThread.state!.threadId)}
@@ -2363,7 +2363,7 @@ export function Chat({
 		    deep-link. Save keeps the draft in the composer — it never sends
 		    (owner ruling 2026-10-09); Esc also keeps it (the dialog is
 		    closable by design — the gate is the server, not this modal). */}
-		<SetupDialog
+		{isAdmin && <SetupDialog
 			open={setupOpen}
 			onClose={() => setSetupOpen(false)}
 			onDone={() => {
@@ -2372,7 +2372,7 @@ export function Chat({
 				// home into the composer at refusal time and STAYS there —
 				// the learner sends it themselves.
 			}}
-		/>
+		/>}
 		</ChatActionsContext.Provider>
 	);
 }

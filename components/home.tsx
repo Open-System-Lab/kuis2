@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./plugin-surfaces";
-import { CornerDownLeftIcon, DumbbellIcon } from "lucide-react";
+import { CornerDownLeftIcon, DumbbellIcon, PresentationIcon } from "lucide-react";
 import { GraphView } from "@/components/graph-view";
 import { MinimalHome } from "@/components/minimal-home";
 import { SetupDialog } from "@/components/setup-dialog";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
-import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
+import { joinDictation, useDictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
@@ -17,8 +17,8 @@ import { SidebarToggle } from "@/components/sidebar";
 import { StatsBar } from "@/components/stats-bar";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { PathInput } from "@/components/path-input";
-import { AttachFilesButton } from "@/components/attach-files-button";
 import { SessionStarter } from "@/components/start-session";
+import { useIsAdmin } from "@/components/admin-context";
 import type { TurnUsage } from "@/src/core";
 
 /**
@@ -56,6 +56,7 @@ export function Home({
 	// a topic opens the setup dialog WITH THE DRAFT PRESERVED (Save
 	// stores slots only; the learner sends the message themselves).
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
+	const isAdmin = useIsAdmin();
 	const [setupOpen, setSetupOpen] = useState(false);
 	// Voice dictation (STT wave, 2026-09-17): finals append at the end of the
 	// topic draft; the strip lives in the stats bar's middle slot.
@@ -214,6 +215,29 @@ export function Home({
 			    px-4) so nothing shifts when a session starts (owner). */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4 narrow:px-2.5">
+					{/* Mode switch: Belajar mandiri (practice) | Ruang kelas live (teach) — visible above the composer. */}
+					<div className="mb-2 flex justify-center">
+						<div role="group" aria-label="Mode" data-testid="home-mode-switch" className="inline-flex items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-lg backdrop-blur">
+							{(["practice", "teach"] as const).map((m) => (
+								<button
+									key={m}
+									type="button"
+									data-testid={`home-mode-${m}`}
+									aria-pressed={mode === m}
+									onClick={() => setMode(m)}
+									className={
+										"flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors " +
+										(mode === m
+											? "bg-primary text-primary-foreground"
+											: "text-muted-foreground hover:bg-accent hover:text-foreground")
+									}
+								>
+									{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3.5" /> : <PresentationIcon aria-hidden="true" className="size-3.5" />}
+									{m === "practice" ? "Belajar mandiri" : "Ruang kelas live"}
+								</button>
+							))}
+						</div>
+					</div>
 					{/* The pick bar (owner vision, 2026-10-04): the chain
 					    table's selection is PERSISTENT — picked
 					    propositions show here as a count + Clear in EITHER
@@ -229,7 +253,7 @@ export function Home({
 								onClear={() => setPracticeProps([])}
 							/>
 						)}
-						setup={zeroKeys ? (
+						setup={isAdmin ? zeroKeys ? (
 							<ZeroKeysPill inline onOpen={() => setSetupOpen(true)} />
 						) : (
 							!configured && (
@@ -242,7 +266,7 @@ export function Home({
 									Set up your models
 								</button>
 							)
-						)}
+						) : null}
 					/>
 					{startError && <p role="alert" className="mb-2 text-sm text-destructive">{startError === true ? OPENING_PROMPT_FAILURE : startError}</p>}
 					<form
@@ -282,7 +306,6 @@ export function Home({
 						autoFocus
 						className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 					/>
-					<AttachFilesButton editorRef={topicInputRef} />
 					{/* No tooltip on the start square — the ↵ glyph is the
 					    affordance (owner, subtlety round 2026-09-25). */}
 					<button
@@ -299,29 +322,7 @@ export function Home({
 					    while the RIGHT keeps the strong-slot control (fix wave: the
 					    pills write /api/settings/models). */}
 					<StatsBar
-						dictationSlot={<DictationBar dictation={dictation} />}
 						turns={[] as TurnUsage[]}
-						leadingSlot={
-							<div className="flex items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="home-mode-switch">
-								{(["teach", "practice"] as const).map((m) => (
-									<button
-										key={m}
-										type="button"
-										data-testid={`home-mode-${m}`}
-										onClick={() => setMode(m)}
-										className={
-											"flex items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] uppercase tracking-wider transition-colors " +
-											(mode === m
-												? "bg-accent text-foreground"
-												: "text-muted-foreground hover:text-foreground")
-										}
-									>
-										{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3" /> : null}
-										{m === "teach" ? "Teach" : "Practice"}
-									</button>
-								))}
-							</div>
-						}
 					/>
 				</div>
 			</div>
@@ -347,14 +348,14 @@ export function Home({
 			    interception's landing surface — stage 1 is the self-contained
 			    first-key screen (zero-keys wave); Save never sends — the
 			    draft stays for the learner to send (owner 2026-10-09). */}
-			<SetupDialog
+			{isAdmin && <SetupDialog
 				open={setupOpen}
 				onClose={() => setSetupOpen(false)}
 				onDone={() => {
 					setSetupOpen(false);
 					// Save only saves: the draft waits in the composer.
 				}}
-				/>
+			/>}
 		</div>
 	);
 }

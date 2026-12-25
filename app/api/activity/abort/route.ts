@@ -18,6 +18,7 @@
  * flight is success — the blob is gone either way) -> 200.
  */
 import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn, hostOwnsChat, hostRequired, requestHostId, stores } from "@/src/server";
+import { extractionStatuses } from "@/src/agent/subagents/extraction";
 
 export async function POST(req: Request) {
 	const hostId = requestHostId(req);
@@ -57,8 +58,11 @@ export async function POST(req: Request) {
 		return Response.json({ ok: true });
 	}
 	// kind === "extraction": true cancellation; idempotent (nothing in
-	// flight is success — same dock outcome)
-	if (!hostOwnsChat(id, hostId)) return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
+	// flight is success — same dock outcome). Notes imports run under their
+	// src_* id (not a chat record) and are shared org-level sources, so any
+	// signed-in host may abort them; chat extractions still require ownership.
+	const running = extractionStatuses().find((run) => run.chatId === id);
+	if (!hostOwnsChat(id, hostId) && running?.kind !== "notes") return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
 	abortExtraction(id);
 	return Response.json({ ok: true });
 }

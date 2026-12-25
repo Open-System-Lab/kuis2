@@ -46,6 +46,7 @@ import {
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
+import { useIsAdmin } from "@/components/admin-context";
 import { SettingsSection } from "./controls.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
@@ -112,6 +113,7 @@ export function SettingsDialogProvider({
 }) {
 	const interactions = useInteractionLayers();
 	const layerId = useId();
+	const isAdmin = useIsAdmin();
 	const writeOrder = useRef(newWriteOrder());
 	const [show, setShow] = useState(false);
 	const [landOn, setLandOn] = useState<SectionId>("keys");
@@ -123,10 +125,12 @@ export function SettingsDialogProvider({
 		if (interactions.getLayer(layerId) && interactions.popTo(layerId) !== "closed") return;
 		interactions.invalidateOpening();
 		setNavigationRequest(request => request + 1);
-		setLandOn(section ? section as SectionId : "keys");
+		// Provider/model sections are admin-only: non-admins land on Appearance.
+		const adminOnly = section === "keys" || section === "agent";
+		setLandOn(section ? (adminOnly && !isAdmin ? "appearance" : section as SectionId) : (isAdmin ? "keys" : "appearance"));
 		setLandOnRow(row ?? null);
 		setShow(true);
-	}, [interactions, layerId]);
+	}, [interactions, layerId, isAdmin]);
 	const close = useCallback((): CloseOutcome => { setShow(false); return "closed"; }, []);
 	useEffect(() => window.lh?.onOpenSettings?.((section) => open(section)), [open]);
 	useEffect(() => {
@@ -197,6 +201,7 @@ export function SettingsDialogBody({
 	initialRow?: string | null;
 }) {
 	const { onAppearanceChange } = useAppearance();
+	const isAdmin = useIsAdmin();
 	const inheritedWriteOrder = useContext(WriteOrderContext);
 	const standaloneWriteOrder = useRef(newWriteOrder());
 	const writeOrder = inheritedWriteOrder ?? standaloneWriteOrder;
@@ -260,11 +265,15 @@ export function SettingsDialogBody({
 	}, [missingPlugin, management]);
 	const selected = missingPlugin ? management : active;
 	const navSections: { id: SectionId; label: string; icon?: LucideIcon }[] = [
-		...SECTIONS,
+		...(isAdmin ? SECTIONS : SECTIONS.filter(s => s.id !== "keys" && s.id !== "agent")),
 		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
 		{ id: "plugins", label: "Community plugins", icon: PuzzleIcon },
 		...enabledPlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
 	];
+	// Provider/model settings are admin-only: a non-admin deep-link never opens them.
+	useEffect(() => {
+		if (!isAdmin && (active === "keys" || active === "agent")) setActive("appearance");
+	}, [isAdmin, active]);
 
 	// A save may finish after its original dialog closes. Publish its
 	// acknowledged snapshot to whichever Settings instance is mounted now.
@@ -512,12 +521,12 @@ export function SettingsDialogBody({
 									/>
 								</SettingsSection>
 							)}
-							{active === "keys" && (
+							{active === "keys" && isAdmin && (
 								<SettingsSection title="Providers" testid="section-keys">
 									<KeysSection initialRow={initialRow ?? undefined} />
 								</SettingsSection>
 							)}
-							{active === "agent" && (
+							{active === "agent" && isAdmin && (
 								<SettingsSection
 									title="Agent"
 									testid="section-agent"

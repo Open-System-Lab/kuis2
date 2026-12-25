@@ -1,0 +1,39 @@
+[Unit]
+Description=OpenMastery (Next.js standalone, node server.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# /srv/openmastery/env is root:root 0600 — systemd reads EnvironmentFile as
+# root before dropping to this user (secrets never world-readable).
+User=openmastery
+Group=openmastery
+WorkingDirectory=/srv/openmastery/current
+EnvironmentFile=/srv/openmastery/env
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3005
+Environment=KUIS2_WS_HOST=127.0.0.1
+Environment=KUIS2_WS_PORT=3006
+Environment=LH_DATA_DIR=/data
+Environment=LH_AUTH_FILE=/data/auth.json
+Environment=KUIS2_SWEEP_LOG=/data/sweep.log
+Environment=CHROME_PATH=/usr/bin/google-chrome
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/local/bin/node server.js
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=openmastery
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/data
+
+[Install]
+WantedBy=multi-user.target

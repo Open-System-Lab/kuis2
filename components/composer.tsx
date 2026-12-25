@@ -100,6 +100,7 @@ export function ChatSessionComposer({
 			placeholder={placeholder}
 			nextProblem={nextProblem}
 			onNext={onNext}
+			attach={false}
 		/>
 	);
 }
@@ -119,6 +120,7 @@ export function Composer({
 	onNext,
 	defaultDropTarget = true,
 	fileInsertion = true,
+	attach = true,
 }: {
 	busy: boolean;
 	value: string;
@@ -147,6 +149,8 @@ export function Composer({
 	/** Neutral plugin composers opt out without changing core defaults. */
 	defaultDropTarget?: boolean;
 	fileInsertion?: boolean;
+	/** Paperclip is off in the product composer (owner: disable file-upload). */
+	attach?: boolean;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const act = () => {
@@ -197,7 +201,7 @@ export function Composer({
 				autoFocus={autoFocus}
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
-			<AttachFilesButton editorRef={editorRef} />
+			{attach && <AttachFilesButton editorRef={editorRef} />}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);

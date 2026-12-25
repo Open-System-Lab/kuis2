@@ -17,10 +17,11 @@
  * file, and `shadowedByEnv` explains why a saved key is not the live one
  * (env always wins).
  */
-import { keyStatuses, providerKeyList } from "@/src/server";
+import { isAdminHost, keyStatuses, providerKeyList, requestHostId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+	if (!isAdminHost(requestHostId(req))) return Response.json({ error: "Admin only" }, { status: 403 });
 	return Response.json({ keys: keyStatuses(), providers: providerKeyList() });
 }

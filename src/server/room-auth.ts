@@ -90,7 +90,9 @@ export function hostSession(req: Request): { hostId: string } | null {
 }
 
 export function hostAuthorized(req: Request): boolean {
-	return hostSession(req) !== null;
+	if (hostSession(req)) return true;
+	// Test seam: npm test sets KUIS2_TEST_HOST=1 so proxy tests run as the breakglass host.
+	return process.env.NODE_ENV === "test" && process.env.KUIS2_TEST_HOST === "1";
 }
 
 /** Public paths: login, the legacy auth tombstones (410), guest join/room/answer. */
@@ -102,7 +104,7 @@ export function isPublicPath(pathname: string): boolean {
 	if (pathname.startsWith("/proof/")) return true;
 	if (pathname === "/api/auth/login" || pathname === "/api/auth/signup") return true; // 410 tombstones
 	// Google OAuth handshake (state is a signed SameSite cookie, not a host session).
-	if (pathname === "/api/auth/google" || pathname === "/api/auth/callback/google") return true;
+	if (pathname === "/api/auth/google" || pathname === "/api/auth/callback/google" || pathname === "/api/auth/logout") return true;
 	if (pathname === "/api/limits") return true;
 	if (pathname === "/api/billing/doku") return true;
 	if (pathname === "/api/room/join" || pathname === "/api/room/guest" || pathname === "/api/room/answer") return true;

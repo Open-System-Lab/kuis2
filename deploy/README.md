@@ -1,0 +1,41 @@
+# OpenMastery deploy — systemd + nginx (no docker on the VPS)
+
+Host: 2 GB Ubuntu 24.04 VPS (`46.8.226.197`). Node 22 x64 runs the Next
+standalone bundle built by `.github/workflows/standalone.yml`; nginx keeps
+`127.0.0.1:3007` for the cloudflared tunnel (`/ws` → 3006, rest → 3005).
+
+## Layout
+
+```
+/srv/openmastery/releases/<sha>/   extracted openmastery-<sha>.tar.gz
+/srv/openmastery/current -> releases/<sha>        (rollback = flip this)
+/srv/openmastery/env               root:root 0600, EnvironmentFile
+/data/                             LH_DATA_DIR: rooms.db, chats/, graph/, cookie salt, sweep.log
+```
+
+Unit `deploy/openmastery.service` → `/etc/systemd/system/openmastery.service`.
+nginx: copy `nginx-kuis2.conf` → `/etc/nginx/sites-available/openmastery.conf`,
+`ln -s` into `sites-enabled/`, remove `sites-enabled/default`, `nginx -t && systemctl reload nginx`.
+
+## Node pin
+
+GHA builds on `ubuntu-24.04` with Node 22 x64 — same distro/glibc/arch as the
+VPS, so `npm ci` installs the linux-x64 native packages (`@napi-rs/canvas`,
+`@resvg/resvg-js`, `sherpa-onnx-*`). The app stores SQLite via the built-in
+`node:sqlite` (there is no `better-sqlite3` dependency); the workflow gates
+`DatabaseSync` + the native packages on the built bundle instead of a
+better-sqlite3 require.
+
+## Deploy / rollback
+
+```sh
+SHA=<sha>   # asset openmastery-$SHA.tar.gz from release standalone-$SHA
+curl -fL -o /tmp/om.tar.gz \
+  "https://github.com/Open-System-Lab/openmastery/releases/download/standalone-$SHA/openmastery-$SHA.tar.gz"
+tar -xzf /tmp/om.tar.gz -C /srv/openmastery/releases
+ln -sfn "/srv/openmastery/releases/$SHA" /srv/openmastery/current
+systemctl restart openmastery
+curl -s -o /dev/null -w '%{http_code}\n' https://openmastery.app/login   # 200
+```
+
+Rollback: `ln -sfn /srv/openmastery/releases/<old-sha> /srv/openmastery/current && systemctl restart openmastery`.

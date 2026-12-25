@@ -39,7 +39,8 @@ it("Proxy retains API roots, siblings, endpoint lookalikes and all other API rou
 		"/api/plugins/document-one/other/documents/markdown", "/api/plugins/documents/markdown",
 		"/api/graph/import", "/api/events", "/api/chat", "/api/settings/models", "/api/chats/scratch/markdown",
 	]) assert.equal(proxyMatches(path), true, path);
-	for (const path of ["/", "/chat/new", "/apix", "/api-other/plugins/document-one/documents/markdown"]) {
+	// kuis2 host gate wraps every page and route, so only static asset paths bypass the proxy.
+	for (const path of ["/_next/static/chunk.js", "/icons/icon.png", "/fonts/font.woff2", "/favicon.ico"]) {
 		assert.equal(proxyMatches(path), false, path);
 	}
 });

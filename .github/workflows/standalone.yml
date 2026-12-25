@@ -1,0 +1,112 @@
+name: Standalone deploy artifact
+
+# Builds the Next standalone bundle on ubuntu-24.04 (same distro + glibc as
+# the openmastery.app VPS), gates it, and packages
+#   openmastery-<sha>.tar.gz -> <sha>/{server.js,node_modules,.next,public,
+#                                       source.tar.gz,LICENSE,NOTICE,deploy/}
+# Pushed to main: uploaded as a workflow artifact AND attached to the GitHub
+# Release tagged standalone-<sha>. The VPS extracts it under
+# /srv/openmastery/releases/<sha> and flips the current symlink.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: standalone-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # VPS runtime pin: Node 22.24.0 x64 glibc (Ubuntu 24.04 = this runner;
+  # /opt/node/v22.24.0 on the VPS).
+  NODE_VERSION: "22.24.0"
+
+jobs:
+  standalone:
+    name: Build + package standalone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "${{ env.NODE_VERSION }}"
+          cache: npm
+      - name: Install (no electron binary)
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm run plugins:setup
+      - run: npm run typecheck
+      - run: npm test
+      - name: Next build (standalone)
+        run: npm run build
+      - name: Curate standalone (static, public, plugin payload, safety refusals)
+        run: node scripts/build-server.mjs
+      - name: Source tarball for /source (AGPL)
+        run: sh scripts/build-source-tarball.sh "$PWD/.next/standalone/source.tar.gz"
+      - name: Native runtime gate on the built bundle
+        working-directory: .next/standalone
+        run: |
+          # This app uses node:sqlite (no better-sqlite3 dependency); gate the
+          # built-in SQLite plus the traced native platform packages instead.
+          node --input-type=module -e '
+            import { DatabaseSync } from "node:sqlite";
+            const db = new DatabaseSync(":memory:");
+            db.exec("CREATE TABLE t(x INTEGER)");
+            await import("@napi-rs/canvas");
+            await import("@resvg/resvg-js");
+            console.log("native gate ok", process.version, process.arch);
+          '
+      - name: Boot smoke (login 200, source tarball)
+        working-directory: .next/standalone
+        run: |
+          DATA=$(mktemp -d)
+          PORT=3123 HOSTNAME=127.0.0.1 LH_DATA_DIR="$DATA" KUIS2_SWEEP_LOG="$DATA/sweep.log" \
+            node server.js > "$DATA/server.log" 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -m 2 -w '%{http_code}' http://127.0.0.1:3123/login || true)
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          [ "$code" = "200" ] || { echo "login answered $code"; cat "$DATA/server.log"; exit 1; }
+          curl -fsS -m 10 http://127.0.0.1:3123/source | tar -tzf - | grep -qx 'openmastery-source/LICENSE'
+          echo "boot smoke ok: /login 200, /source tarball extracted"
+      - name: Package openmastery-<sha>.tar.gz
+        run: |
+          SHA=$(git rev-parse --short=7 HEAD)
+          mkdir -p "dist/$SHA"
+          cp -a .next/standalone/. "dist/$SHA/"
+          cp LICENSE NOTICE "dist/$SHA/"
+          cp -a deploy "dist/$SHA/deploy"
+          tar -czf "openmastery-$SHA.tar.gz" -C dist "$SHA"
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          ls -l "openmastery-$SHA.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmastery-${{ env.SHA }}
+          path: openmastery-${{ env.SHA }}.tar.gz
+          retention-days: 30
+      - name: Publish Release asset (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="standalone-$SHA"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "openmastery-$SHA.tar.gz" --clobber
+          else
+            gh release create "$TAG" "openmastery-$SHA.tar.gz" \
+              --target "$GITHUB_SHA" \
+              --title "openmastery standalone $SHA" \
+              --notes "Next standalone bundle for commit $GITHUB_SHA.
+          Deploy: \`deploy/README.md\`; asset \`openmastery-$SHA.tar.gz\`."
+          fi

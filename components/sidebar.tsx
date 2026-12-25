@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon } from "lucide-react";
+import { DumbbellIcon, FolderPlusIcon, LogOutIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon } from "lucide-react";
+import { AdminProvider, useIsAdmin } from "@/components/admin-context";
 import { ActivitySection } from "@/components/activity-dock";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { BrailleSpinner } from "@/components/braille-spinner";
@@ -448,16 +449,7 @@ export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
 function SessionsSidebar() {
-	const [isAdmin, setIsAdmin] = useState(false);
-	// Sidebar shows the /admin link only for the owner account (server-gated probe).
-	useEffect(() => {
-		let live = true;
-		fetch("/api/admin?probe=1", { cache: "no-store" })
-			.then((r) => (r.ok ? r.json() : null))
-			.then((d: { admin?: boolean } | null) => { if (live && d?.admin) setIsAdmin(true); })
-			.catch(() => { /* guests / offline: no link */ });
-		return () => { live = false; };
-	}, []);
+	const isAdmin = useIsAdmin();
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
 	const { open, mobile, close, toggle } = useSidebar();
@@ -1140,6 +1132,19 @@ function SessionsSidebar() {
 								Settings
 							</button>
 						</Hint>
+						<button
+							type="button"
+							data-testid="logout"
+							aria-label="Keluar (sign out)"
+							onClick={async () => {
+								await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+								window.location.assign("/login");
+							}}
+							className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						>
+							<LogOutIcon className="size-3" />
+							Keluar
+						</button>
 					</div>
 				</div>
 
@@ -1286,7 +1291,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 	return (
 		<HostRouteLifetimeProvider pathname={pathname}>
 		<HostContentRootContext.Provider value={contentRoot}>
-			<InteractionLayersProvider><SettingsDialogProvider>
+			<AdminProvider><InteractionLayersProvider><SettingsDialogProvider>
 				<SessionsSidebar />
 				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{children}</FilePathDropZone>
 				{/* The single document-level keydown listener (keyboard wave A) —
@@ -1295,7 +1300,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				<KeyboardShortcuts />
 				<PluginWidgets />
 				<StartupMessage />
-			</SettingsDialogProvider></InteractionLayersProvider>
+			</SettingsDialogProvider></InteractionLayersProvider></AdminProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>
 	);

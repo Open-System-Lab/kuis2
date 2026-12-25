@@ -193,6 +193,8 @@ test("cancel/storage failures propagate rather than pretending a task is absent"
 
 test("abort route validates namespaced END, handles completed tasks as 404, and leaves native durable job abort intact", async t => {
 	const f = fixture(t, "route-fixture"); const task = f.start();
+	// A job's chat must be an owned chat record (kuis2 gate) and exist.
+	const chat = chatStore.createChat("Synthetic abort route chat");
 	const post = (kind: string, id: string) => POST(new Request("http://fixture/api/activity/abort", {
 		method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, id }),
 	}));
@@ -202,7 +204,7 @@ test("abort route validates namespaced END, handles completed tasks as 404, and 
 	assert.equal(f.service.get(task.id).status, "cancelled");
 	assert.equal((await post("plugin-worker", `route-fixture:${task.id}`)).status, 404);
 	// No conversation exists: durable abort bookkeeping is tested without starting any teacher/provider.
-	const job = jobStore.createJob({ kind: "plugin", chatId: "route-fixture-no-chat", toolCallId: "route-linked", plugin: {
+	const job = jobStore.createJob({ kind: "plugin", chatId: chat.id, toolCallId: "route-linked", plugin: {
 		pluginId: "route-fixture", taskId: task.id, workerId: "registered-worker", toolName: "fixture_tool", requestId: "request",
 	} });
 	assert.equal((await post("job", job.id)).status, 200);

@@ -18,7 +18,7 @@
  * An unreadable or corrupt auth.json fails both methods with a 500 and
  * leaves the file untouched (issue #523): no write starts from {}.
  */
-import { AuthStorageError, isWritableAuthKey, deleteKey, saveKey } from "@/src/server";
+import { AuthStorageError, isAdminHost, isWritableAuthKey, deleteKey, requestHostId, saveKey } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +27,7 @@ const STORAGE_ERROR = "Authorization storage is unavailable. No changes were sav
 type Params = { params: Promise<{ id: string }> };
 
 export async function PUT(req: Request, { params }: Params) {
+	if (!isAdminHost(requestHostId(req))) return Response.json({ error: "Admin only" }, { status: 403 });
 	const { id } = await params;
 	if (!isWritableAuthKey(id)) {
 		return Response.json({ error: `unknown key "${id}"` }, { status: 404 });
@@ -50,7 +51,8 @@ export async function PUT(req: Request, { params }: Params) {
 	}
 }
 
-export async function DELETE(_req: Request, { params }: Params) {
+export async function DELETE(req: Request, { params }: Params) {
+	if (!isAdminHost(requestHostId(req))) return Response.json({ error: "Admin only" }, { status: 403 });
 	const { id } = await params;
 	if (!isWritableAuthKey(id)) {
 		return Response.json({ error: `unknown key "${id}"` }, { status: 404 });
