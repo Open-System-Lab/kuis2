@@ -14,6 +14,7 @@ import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
+import { SignOutButton } from "@/components/sign-out-button";
 import { StatsBar } from "@/components/stats-bar";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { PathInput } from "@/components/path-input";
@@ -285,6 +286,7 @@ export function Home({
 							setTopic(value);
 						}}
 						defaultDropTarget
+						fileInsertion={false}
 						onKeyDown={(e) => {
 							if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
 							// Esc ends dictation (the dictate decisions: click-again or
@@ -342,6 +344,9 @@ export function Home({
 				{/* The graph's folder filter portals here (view only; graph
 				    rendering on). Empty when GraphView renders no control. */}
 				<div ref={setFolderFilterSlot} data-testid="graph-folder-filter-slot" className="pointer-events-auto empty:hidden" />
+				<div className="pointer-events-auto ml-auto">
+					<SignOutButton />
+				</div>
 			</header>
 
 			{/* First-run setup (unconfigured): the CTA's target and the send

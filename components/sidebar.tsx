@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { DumbbellIcon, FolderPlusIcon, LogOutIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon } from "lucide-react";
+import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 import { AdminProvider, useIsAdmin } from "@/components/admin-context";
 import { ActivitySection } from "@/components/activity-dock";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
@@ -1132,19 +1132,6 @@ function SessionsSidebar() {
 								Settings
 							</button>
 						</Hint>
-						<button
-							type="button"
-							data-testid="logout"
-							aria-label="Keluar (sign out)"
-							onClick={async () => {
-								await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-								window.location.assign("/login");
-							}}
-							className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-						>
-							<LogOutIcon className="size-3" />
-							Keluar
-						</button>
 					</div>
 				</div>
 

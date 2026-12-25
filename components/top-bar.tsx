@@ -42,6 +42,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { SidebarToggle } from "@/components/sidebar";
+import { SignOutButton } from "@/components/sign-out-button";
 
 export function TopBar({
 	drag = true,
@@ -86,6 +87,9 @@ export function TopBar({
 		>
 			{sidebarToggle && <SidebarToggle />}
 			{children}
+			<div className="ml-auto flex shrink-0 items-center">
+				<SignOutButton compact />
+			</div>
 		</header>
 	);
 }

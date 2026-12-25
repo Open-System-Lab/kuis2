@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { hostIdFromCookieHeader, isAdminHost, adminMetrics } from "@/src/server";
+import { SignOutButton } from "@/components/sign-out-button";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,10 @@ export default async function AdminPage() {
 	return (
 		<main data-testid="admin-page" className="h-dvh min-w-0 flex-1 overflow-y-auto">
 			<div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+			<div className="flex items-start justify-between gap-3">
 			<h1 className="font-title text-2xl tracking-tight">Admin</h1>
+			<SignOutButton />
+			</div>
 			<p className="mt-1 text-xs text-muted-foreground">
 				First-party metrics from rooms.db · {new Date(m.now).toISOString().slice(0, 16).replace("T", " ")} UTC · read-only
 			</p>

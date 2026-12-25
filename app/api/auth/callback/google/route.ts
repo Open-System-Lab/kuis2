@@ -3,7 +3,7 @@ import { loginCookie } from "@/src/server/room-auth";
 import {
 	googleConfig, googleRedirectUri, openOAuthState, parseGoogleIdToken, publicOrigin, OAUTH_STATE_COOKIE,
 } from "@/src/server/google-oauth";
-import { resolveGoogleHost } from "@/src/server";
+import { resolveGoogleHost, hostSessionVersion } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +76,6 @@ export async function GET(req: Request) {
 	}
 
 	const res = redirect(req, saved.n, true);
-	res.headers.append("Set-Cookie", loginCookie(req, resolved.host.id));
+	res.headers.append("Set-Cookie", loginCookie(req, resolved.host.id, hostSessionVersion(resolved.host.id)));
 	return res;
 }

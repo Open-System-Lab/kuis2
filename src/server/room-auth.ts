@@ -39,28 +39,49 @@ function sign(payload: string): Buffer {
 	return createHmac("sha256", `openmastery-host-session:${bootSalt()}`).update(payload).digest();
 }
 
-export function makeHostCookieValue(hostId: string, now = Date.now()): string {
+export function makeHostCookieValue(hostId: string, now = Date.now(), version = 0): string {
 	const exp = String(now + MAX_AGE_MS);
-	const payload = `v2.${Buffer.from(hostId, "utf8").toString("base64url")}.${exp}`;
+	const payload = `v3.${Buffer.from(hostId, "utf8").toString("base64url")}.${exp}.${version}`;
 	const sig = sign(payload).toString("base64url");
 	return `${payload}.${sig}`;
 }
 
-export function hostIdFromCookieValue(value: string, now = Date.now()): string | null {
+export interface HostCookieSession { hostId: string; version: number }
+
+export function hostSessionFromCookieValue(value: string, now = Date.now()): HostCookieSession | null {
 	const parts = value.split(".");
-	if (parts.length !== 4 || parts[0] !== "v2") return null;
-	const payload = parts.slice(0, 3).join(".");
-	const supplied = Buffer.from(parts[3] ?? "", "base64url");
+	// v2 cookies predate session_version: they count as version 0 and die on first logout bump.
+	let payload: string, sigPart: string, encodedHost: string, expPart: string, version: number;
+	if (parts.length === 5 && parts[0] === "v3") {
+		payload = parts.slice(0, 4).join(".");
+		sigPart = parts[4] ?? "";
+		encodedHost = parts[1] ?? "";
+		expPart = parts[2] ?? "";
+		version = Number(parts[3]);
+		if (!Number.isInteger(version) || version < 0) return null;
+	} else if (parts.length === 4 && parts[0] === "v2") {
+		payload = parts.slice(0, 3).join(".");
+		sigPart = parts[3] ?? "";
+		encodedHost = parts[1] ?? "";
+		expPart = parts[2] ?? "";
+		version = 0;
+	} else return null;
+	const supplied = Buffer.from(sigPart, "base64url");
 	const expected = sign(payload);
 	if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
-	const exp = Number(parts[2]);
+	const exp = Number(expPart);
 	if (!Number.isFinite(exp) || exp <= now) return null;
 	try {
-		const hostId = Buffer.from(parts[1] ?? "", "base64url").toString("utf8");
-		return /^[A-Za-z0-9_-]{1,80}$/.test(hostId) ? hostId : null;
+		const hostId = Buffer.from(encodedHost, "base64url").toString("utf8");
+		return /^[A-Za-z0-9_-]{1,80}$/.test(hostId) ? { hostId, version } : null;
 	} catch {
 		return null;
 	}
+}
+
+/** Back-compat helper: the host id alone (version checks live in hostIdFromCookieHeader). */
+export function hostIdFromCookieValue(value: string, now = Date.now()): string | null {
+	return hostSessionFromCookieValue(value, now)?.hostId ?? null;
 }
 
 function parseCookies(header: string | null): Record<string, string> {
@@ -78,21 +99,14 @@ function parseCookies(header: string | null): Record<string, string> {
 	return out;
 }
 
-export function hostSessionFromCookieHeader(cookieHeader: string | null): { hostId: string } | null {
+export function hostSessionFromCookieHeader(cookieHeader: string | null): HostCookieSession | null {
 	const value = parseCookies(cookieHeader)[COOKIE];
 	if (!value) return null;
-	const hostId = hostIdFromCookieValue(value);
-	return hostId ? { hostId } : null;
+	return hostSessionFromCookieValue(value);
 }
 
-export function hostSession(req: Request): { hostId: string } | null {
+export function hostSession(req: Request): HostCookieSession | null {
 	return hostSessionFromCookieHeader(req.headers.get("cookie"));
-}
-
-export function hostAuthorized(req: Request): boolean {
-	if (hostSession(req)) return true;
-	// Test seam: npm test sets KUIS2_TEST_HOST=1 so proxy tests run as the breakglass host.
-	return process.env.NODE_ENV === "test" && process.env.KUIS2_TEST_HOST === "1";
 }
 
 /** Public paths: login, the legacy auth tombstones (410), guest join/room/answer. */
@@ -111,9 +125,9 @@ export function isPublicPath(pathname: string): boolean {
 	return false;
 }
 
-export function loginCookie(req: Request, hostId: string): string {
+export function loginCookie(req: Request, hostId: string, version = 0): string {
 	const host = (req.headers.get("host") ?? "").split(":")[0]?.toLowerCase() ?? "";
 	const loopback = host === "localhost" || host === "127.0.0.1";
 	const secure = !loopback && (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
-	return `${COOKIE}=${encodeURIComponent(makeHostCookieValue(hostId))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(MAX_AGE_MS / 1000)}${secure ? "; Secure" : ""}`;
+	return `${COOKIE}=${encodeURIComponent(makeHostCookieValue(hostId, Date.now(), version))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(MAX_AGE_MS / 1000)}${secure ? "; Secure" : ""}`;
 }

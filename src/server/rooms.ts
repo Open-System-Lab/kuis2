@@ -88,7 +88,8 @@ export function roomDb(): DatabaseSync {
 			plan TEXT NOT NULL DEFAULT 'free',
 			plan_until INTEGER,
 			role TEXT NOT NULL DEFAULT 'host',
-			rooms_limit INTEGER
+			rooms_limit INTEGER,
+			session_version INTEGER NOT NULL DEFAULT 0
 		);
 		CREATE TABLE IF NOT EXISTS invoices (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -177,6 +178,7 @@ export function roomDb(): DatabaseSync {
 	try { db.exec("ALTER TABLE hosts ADD COLUMN plan_until INTEGER"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN rooms_limit INTEGER"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE hosts ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"); } catch { /* already present */ }
 	// Google-only accounts store password_hash = '' (the legacy NOT NULL column is not rebuilt); blank = no password.
 	try { db.exec("ALTER TABLE hosts ADD COLUMN google_sub TEXT"); } catch { /* already present */ }
 	// Google-only: no password is stored anywhere — wipe any legacy argon2 hash.
@@ -246,6 +248,17 @@ export function isAdminEmail(raw: unknown): boolean {
 	if (!email) return false;
 	const list = (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 	return list.includes(email);
+}
+
+/** Monotonic per-host auth version embedded in the signed host cookie; logout bumps it. */
+export function hostSessionVersion(hostId: string): number {
+	const r = roomDb().prepare("SELECT session_version FROM hosts WHERE id = ?").get(hostId) as Record<string, unknown> | undefined;
+	return Number(r?.session_version ?? 0);
+}
+
+/** Logout: invalidate every cookie minted for this host before now. */
+export function revokeHostSessions(hostId: string): void {
+	roomDb().prepare("UPDATE hosts SET session_version = session_version + 1 WHERE id = ?").run(hostId);
 }
 
 export function hostById(id: string): HostView | null {

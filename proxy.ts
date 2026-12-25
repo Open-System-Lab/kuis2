@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { apiRequestRefusal } from "./src/server/desktop-access.ts";
-import { hostAuthorized, isPublicPath } from "./src/server/room-auth.ts";
+import { requestHostId } from "./src/server/host-access.ts";
+import { isPublicPath } from "./src/server/room-auth.ts";
 
 /** Protects API methods, including SSE and spending/settings routes — plus
  * the openmastery host gate: only login/signup and the guest join surface are
@@ -24,7 +25,7 @@ export function proxy(request: NextRequest) {
 		return NextResponse.next();
 	}
 	const isApi = pathname.startsWith("/api");
-	if (!hostAuthorized(request)) {
+	if (!requestHostId(request)) {
 		if (isApi) {
 			return NextResponse.json({ error: "Host login required" }, { status: 401, headers: { "Cache-Control": "no-store" } });
 		}

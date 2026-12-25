@@ -1,5 +1,5 @@
 import { hostSessionFromCookieHeader } from "./room-auth.ts";
-import { hostById, hostOwnsChat, getRoomByChat, getRoomByCode } from "./rooms.ts";
+import { hostById, hostOwnsChat, getRoomByChat, getRoomByCode, hostSessionVersion } from "./rooms.ts";
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -10,7 +10,10 @@ export function hostIdFromCookieHeader(cookieHeader: string | null): string | nu
 	// Legacy signed breakglass cookie (no new ones can be minted; the 7-day cookie expires on its own).
 	if (session.hostId === "breakglass") return "breakglass";
 	const host = hostById(session.hostId);
-	return host && host.status === "active" ? host.id : null;
+	if (!host || host.status !== "active") return null;
+	// Logout bumps hosts.session_version: any cookie minted before that is dead.
+	if (hostSessionVersion(host.id) !== session.version) return null;
+	return host.id;
 }
 
 export function requestHostId(req: Request): string | null {

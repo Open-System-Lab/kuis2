@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hostSession } from "@/src/server/room-auth";
+import { requestHostId } from "@/src/server";
 import {
 	googleConfig, googleRedirectUri, newOAuthState, publicOrigin, sealOAuthState, sanitizeNext, OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_S,
 } from "@/src/server/google-oauth";
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 	const next = sanitizeNext(url.searchParams.get("next"));
 	const config = googleConfig();
 	if (!config) return redirectTo(req, `/login?google_error=unconfigured`);
-	if (hostSession(req)) return redirectTo(req, "/");
+	if (requestHostId(req)) return redirectTo(req, "/");
 
 	const state = newOAuthState(next);
 	const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
