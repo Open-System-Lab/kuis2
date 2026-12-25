@@ -62,7 +62,8 @@ async function fixture() {
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string) => {
-			if (url === "/api/stt/token") return Response.json({ token: "test-token" });
+			if (url === "/api/stt/token") return Response.json({ token: "test-token", max_ms: 600_000, balance: 100 });
+			if (url === "/api/stt/usage") return Response.json({ credits: 2, balance: 98 });
 			assert.equal(url, "/api/settings");
 			return Response.json({ settings: { version: 1, dictation: { language: "en" } }, dictationEngine: "deepgram" });
 		},

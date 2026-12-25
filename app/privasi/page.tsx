@@ -21,7 +21,7 @@ export default function PrivasiPage() {
 						Akun guru: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
 						yang tersimpan di akun Anda.
 					</li>
-					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan yang diketik siswa.</li>
+					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan (diketik atau didikte) siswa.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
 				<p>
@@ -32,6 +32,12 @@ export default function PrivasiPage() {
 					<strong>Masuk dengan Google.</strong> Akun guru dibuat dengan akun Google. Jika Anda masuk dengan Google,
 					Google mengirimkan nama dan alamat email Anda kepada kami untuk membuat akun. Pemrosesan oleh Google tunduk
 					pada kebijakan privasi Google dan dapat terjadi di luar Indonesia. Data siswa tidak dikirim ke Google.
+				</p>
+
+				<p>
+					<strong>Dikte suara.</strong> Jika Anda memakai dikte, rekaman suara dikirim ke Deepgram untuk diubah
+					menjadi teks, dan tidak disimpan setelah diproses. Rekaman dapat diproses di luar Indonesia. Hasil dikte
+					Anda simpan sebagai teks catatan seperti ketikan biasa.
 				</p>
 
 				<h2 className="pt-2 text-base font-semibold">Cara data dipakai</h2>

@@ -131,6 +131,15 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId }: { answe
 			</div>
 		);
 	}
+	// The room retention sweep redacts the answer to {roomId, expired:true}
+	// (no answers/questionText/kind) — render the stub, never dereference it.
+	if (answer.expired) {
+		return (
+			<div data-testid="expired-question" className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+				<span className="font-medium">Question expired</span> — room answers are deleted 24 h after the session.
+			</div>
+		);
+	}
 
 	const isQuiz = answer.kind === "quiz";
 	const isExplain = answer.kind === "explain";

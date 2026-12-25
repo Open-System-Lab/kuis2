@@ -73,7 +73,7 @@ export function buildTurnUsage(
 
 /** Landing copy (login/signup) derived from the same config. */
 export const FREE_PLAN_COPY =
-	`Gratis: ${TURN_LIMITS.weekly} kredit AI/minggu · ${TURN_LIMITS.perSession} per sesi. Reset ${TURN_LIMITS.resetLabel}.`;
+	`Gratis: ${TURN_LIMITS.weekly} kredit AI/minggu · ${TURN_LIMITS.perSession} per sesi (teks). Reset ${TURN_LIMITS.resetLabel}.`;
 
 /** Marketing §2 writes the reset as "Senin, 00.00 WIB"; derived from resetLabel. */
 const RESET_COPY = TURN_LIMITS.resetLabel.replace(/^(\S+) (\d{2}):(\d{2})/, "$1, $2.$3");

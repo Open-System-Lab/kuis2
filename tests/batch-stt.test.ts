@@ -13,6 +13,8 @@ process.env.LH_DATA_DIR = path.join(tmp, "data");
 process.env.LH_IGNORE_ENV_KEYS = "1";
 fs.writeFileSync(authFile, "{}");
 const { batchTranscriptionPost } = await import("../src/server/batch-stt.ts");
+const { grantCredits, hostCreditBalance } = await import("../src/server/turn-limits.ts");
+const { roomDb } = await import("../src/server/rooms.ts");
 const { customSttKeyGet, customSttKeyMutation } = await import("../src/server/custom-stt-key.ts");
 const { writeSettings } = await import("../src/store/settings.ts");
 const { authStore, writeCustomSttAuth } = await import("../src/store/auth.ts");
@@ -31,6 +33,8 @@ const custom = { ...defaults, engine: "custom", customBaseUrl: base, customModel
 beforeEach(() => {
 	fs.writeFileSync(authFile, JSON.stringify(fakeKeys));
 	writeSettings({ version: 1, dictation: defaults });
+	// Dictation is credit-only: the breakglass host needs a balance.
+	grantCredits("breakglass", 100000, "test-seed");
 });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -127,7 +131,9 @@ for (const engine of ["openai", "groq", "custom"] as const) {
 		}));
 		assert.equal(calls, 1);
 		assert.equal(result.status, 200);
-		assert.deepEqual(await result.json(), { text: "Olá" });
+		const body = await result.json() as { text?: string; credits?: number };
+		assert.equal(body.text, "Olá");
+		assert.equal(body.credits, 2, "one started minute costs 2 credits");
 	});
 }
 
@@ -167,7 +173,9 @@ test("Parakeet receives unchanged PCM and ignores unrelated language/model setti
 			return "offline text";
 		},
 	});
-	assert.deepEqual(await res.json(), { text: "offline text" });
+	const body = await res.json() as { text?: string; credits?: number };
+	assert.equal(body.text, "offline text");
+	assert.equal(body.credits, 2);
 });
 
 test("reject mismatched engine, malformed settings, changed relevant config, and unsupported engine before transport", async () => {
@@ -330,4 +338,31 @@ test("custom credential mutations refuse cross-origin requests and preserve corr
 	fs.writeFileSync(authFile, "{malformed");
 	assert.equal((await mutation("PUT", { baseUrl: base, key: "secret" })).status, 500);
 	assert.equal(fs.readFileSync(authFile, "utf8"), "{malformed");
+});
+
+test("dictation is credit-only: zero balance answers 402 credit_exhausted without calling upstream", async () => {
+	roomDb().prepare("DELETE FROM credit_ledger WHERE host_id = ?").run("breakglass");
+	const res = await batchTranscriptionPost(recording(defaults), "openai", deps());
+	const body = await res.json() as { code?: string; error?: string; message?: string };
+	assert.equal(res.status, 402);
+	assert.equal(body.code, "credit_exhausted");
+	assert.equal(body.error, "Kredit Anda habis. Isi kredit untuk memakai Dikte.");
+	assert.equal(body.message, body.error);
+});
+
+test("a finished batch recording charges 2 credits for a started minute and replays never double-charge", async () => {
+	const before = hostCreditBalance("breakglass");
+	const success = deps(async () => Response.json({ text: "ok" }));
+	const res = await batchTranscriptionPost(recording(defaults), "openai", success);
+	const body = await res.json() as { text?: string; credits?: number; balance?: number };
+	assert.equal(res.status, 200);
+	assert.equal(body.text, "ok");
+	assert.equal(body.credits, 2, "any started minute costs 2 credits");
+	assert.equal(body.balance, before - 2);
+	assert.equal(hostCreditBalance("breakglass"), before - 2);
+	const replay = await batchTranscriptionPost(recording(defaults), "openai", success);
+	const replayBody = await replay.json() as { credits?: number; balance?: number };
+	assert.equal(replayBody.credits, 2, "idempotent replay reports the original charge");
+	assert.equal(replayBody.balance, before - 2);
+	assert.equal(hostCreditBalance("breakglass"), before - 2, "replaying the same audio never debits twice");
 });

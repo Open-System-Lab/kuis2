@@ -1,12 +1,16 @@
+import { createHash } from "node:crypto";
 import {
 	DICTATION_MAX_PCM_BYTES, DICTATION_SAMPLE_RATE, batchDictationLanguageHint, isDictationEngineId, isDictationLanguage, isGroqDictationModel,
 } from "../core/dictation.ts";
+import { dictationWallText } from "../core/dictation-billing.ts";
 import { normalizeBaseUrl, type DictationSettings } from "../core/settings.ts";
 import { resolveSettings } from "../core/settings-resolution.ts";
 import { readSettings } from "../store/settings.ts";
 import { apiRequestRefusal } from "./desktop-access.ts";
 import { customSttKey } from "./custom-stt-key.ts";
+import { requestHostId } from "./host-access.ts";
 import { keyValue } from "./keys.ts";
+import { chargeDictation, dictationAllowance } from "./dictation-credits.ts";
 import { transcribeParakeet } from "./local-stt/http.ts";
 
 type Config = Required<DictationSettings>;
@@ -138,16 +142,32 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 	if (!config || config.engine !== engine) return failure("Invalid recording settings.");
 	if (!stillCurrent(config)) return stale();
 	if (engine === "custom" && (!config.customBaseUrl || !config.customModel)) return failure("Configure the custom transcription server and model in Settings first.", 503);
+	// Dictation is paid from the host's credits (never the free text quota).
+	const hostId = requestHostId(request);
+	if (!hostId) return failure("Host login required", 401);
+	const quota = dictationAllowance(hostId);
+	if (quota.allowanceMs <= 0) {
+		const wall = dictationWallText();
+		return response({ code: "credit_exhausted", error: wall, message: wall }, 402);
+	}
+	const maxBytes = Math.min(DICTATION_MAX_PCM_BYTES, Math.floor((quota.allowanceMs / 1000) * DICTATION_SAMPLE_RATE * 2));
 
 	let pcm: Uint8Array<ArrayBuffer>;
 	try {
-		pcm = await readBytes(request, DICTATION_MAX_PCM_BYTES, request.signal);
+		pcm = await readBytes(request, maxBytes, request.signal);
 	} catch (error) {
 		if (request.signal.aborted) return failure("Dictation cancelled.", 499);
 		return error instanceof BodyLimitError ? failure("Recording exceeds the ten-minute limit.", 413) : failure("Could not read dictation audio.");
 	}
 	const announced = request.headers.get("content-length");
 	if (!pcm.byteLength || pcm.byteLength % 2 !== 0 || (announced !== null && Number(announced) !== pcm.byteLength)) return failure("Invalid PCM audio.");
+	// Charge on success only; the audio hash is the ref so identical uploads
+	// (a retried recording) never charge twice.
+	const bill = () => {
+		const ms = (pcm.byteLength / (DICTATION_SAMPLE_RATE * 2)) * 1000;
+		const ref = `batch:${createHash("sha256").update(pcm).digest("hex").slice(0, 32)}`;
+		return chargeDictation(hostId, ref, ms);
+	};
 	// Upload yields. Reconfirm the snapshot immediately before choosing
 	// routing/credentials; never process a clip under newly saved settings.
 	if (!stillCurrent(config)) return stale();
@@ -157,7 +177,7 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 		if (engine === "parakeet") {
 			const text = await deps.local(pcm, signal);
 			signal.throwIfAborted();
-			return response({ text });
+			return response({ text, ...bill() });
 		}
 		const key = engine === "custom" ? customSttKey(config.customBaseUrl) : keyValue(engine === "openai" ? "OPENAI_API_KEY" : "GROQ_API_KEY");
 		const label = engine === "openai" ? "OpenAI" : engine === "groq" ? "Groq" : "Custom transcription server";
@@ -185,7 +205,7 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 		}
 		const result = JSON.parse(new TextDecoder().decode(await readBytes(upstream, RESPONSE_LIMIT, signal))) as { text?: unknown } | null;
 		if (!result || typeof result.text !== "string") return failure(`${label} returned an invalid transcription.`, 502);
-		return response({ text: result.text });
+		return response({ text: result.text, ...bill() });
 	} catch {
 		if (request.signal.aborted) return failure("Dictation cancelled.", 499);
 		if (signal.aborted) return failure("Transcription timed out.", 504);

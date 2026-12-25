@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./plugin-surfaces";
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Composer } from "@/components/composer";
-import { joinDictation, useDictation } from "@/components/dictation";
+import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { useIsAdmin } from "@/components/admin-context";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
@@ -226,6 +226,7 @@ export function DraftShell({
 										/>
 								</div>
 								<StatsBar
+									dictationSlot={<DictationBar dictation={dictation} />}
 									turns={[]}
 								/>
 							</div>

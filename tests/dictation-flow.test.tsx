@@ -92,7 +92,9 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
-			if (url === "/api/stt/token") return Response.json({ token: "test-token" });
+			if (url === "/api/stt/token") return Response.json({ token: "test-token", max_ms: 600_000, balance: 100 });
+			if (url === "/api/stt/quota") return Response.json({ balance: 100, allowance_ms: 600_000 });
+			if (url === "/api/stt/usage") return Response.json({ credits: 2, balance: 98 });
 			if (url === "/api/stt/local") return Response.json({ model: { state: "ready" } });
 			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: true }, { id: "GROQ_API_KEY", present: true }] });
 			if (url.startsWith("/api/stt/transcribe/")) {

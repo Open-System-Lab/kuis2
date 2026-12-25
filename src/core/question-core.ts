@@ -473,6 +473,10 @@ export interface QuestionAnswerData {
 	committed?: string; // explain only (rendering): the model's committed answer
 	explanation?: string; // quiz only (rendering)
 	dismissed?: boolean;
+	/** Retention stub only: the 24 h room sweep replaces a question's tool
+	 *  result with `{roomId, expired:true}` — no answers/text survive. */
+	roomId?: string;
+	expired?: boolean;
 	answeredAt: string;
 }
 

@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { Hint } from "@/components/ui/hint";
-import { DICTATION_SAMPLE_RATE } from "@/src/core";
+import { DICTATION_COPY, DICTATION_SAMPLE_RATE } from "@/src/core";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { setDictationActive } from "@/components/dictation-state";
 import { dispatchFocusedPluginShortcut } from "@/components/plugin-input-focus";
 import { COMPOSER_DICTATION_ENABLED } from "@/components/composer-features";
-import { DICTATION_KEYLESS, DictationSetupError, DictationTransportError, startDictationSession, warmDeepgram, type DictationSession } from "@/components/dictation-engines";
+import { DICTATION_KEYLESS, DictationCreditError, DictationSetupError, DictationTransportError, startDictationSession, warmDeepgram, type DictationSession } from "@/components/dictation-engines";
 export { isDictationActive } from "@/components/dictation-state";
 export { DICTATION_KEYLESS, WARM_TOKEN_TTL_MS, createWarmMinter, type WarmMinter } from "@/components/dictation-engines";
 
@@ -118,6 +118,10 @@ export type Dictation = {
 	error: string | null;
 	/** Settings destination for missing setup, not a transport failure. */
 	setupRow?: string | null;
+	/** Credits charged for the last finished dictation (null = none yet). */
+	usedCredits: number | null;
+	/** The host has no credits for dictation: show the "Kredit Anda habis" wall. */
+	creditWall: boolean;
 	levelRef: { current: number };
 	active: boolean;
 	toggle: () => void;
@@ -145,6 +149,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 	disabledRef.current = disabled;
 	const [error, setError] = useState<string | null>(null);
 	const [setupRow, setSetupRow] = useState<string | null>(null);
+	const [usedCredits, setUsedCredits] = useState<number | null>(null);
+	const [creditWall, setCreditWall] = useState(false);
 	const levelRef = useRef(0);
 	const appendRef = useRef(append);
 	appendRef.current = append;
@@ -182,6 +188,10 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const cleanup = useCallback((text = "", failure?: { error: unknown }, warmNext = true) => {
 		const endGen = ++genRef.current;
 		const wasOwner = recordingOwner === owner;
+		// Read the credit charge before the session is released (result waits
+		// for the usage POST, so the server has already debited).
+		const charged = sessionRef.current?.creditsUsed?.() ?? null;
+		if (typeof charged === "number") setUsedCredits(charged);
 		controllerRef.current?.abort(); controllerRef.current = null;
 		sessionRef.current?.cancel(); sessionRef.current = null;
 		flushRef.current?.(); flushRef.current = null;
@@ -251,6 +261,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		destinationRef.current = target; setDestinationId(target.id);
 		recordingOwner = owner; recordingTarget = target.append; setDictationActive(true);
 		setError(null); setSetupRow(null); appendFailureRef.current = null;
+		setUsedCredits(null); setCreditWall(false);
 		setPhase("connecting");
 		const gen = ++genRef.current;
 		const controller = new AbortController();
@@ -292,6 +303,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 			session.connect();
 		} catch (error) {
 			if (gen !== genRef.current) return;
+			if (error instanceof DictationCreditError) setCreditWall(true);
 			if (error instanceof DictationSetupError) {
 				// The next click opens the engine chooser, just as a keyless
 				// Deepgram recording previously opened the key row.
@@ -327,7 +339,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const toggle = useCallback(() => toggleFor(), [toggleFor]);
 	useEffect(() => () => cleanup("", undefined, false), [cleanup]);
 	useEffect(() => registerController(owner, { primary, toggle, cancel }), [owner, primary, toggle, cancel]);
-	return { phase, destinationId, toggleFor, finishFor, error, setupRow, levelRef, active: phase !== "idle", toggle, stop, finish, cancel, clearError: () => { setError(null); setSetupRow(null); } };
+	return { phase, destinationId, toggleFor, finishFor, error, setupRow, usedCredits, creditWall, levelRef, active: phase !== "idle", toggle, stop, finish, cancel, clearError: () => { setError(null); setSetupRow(null); setCreditWall(false); } };
 }
 
 /** The meter is the only live recording feedback. */
@@ -336,7 +348,7 @@ export function DictationBar(props: { dictation: Dictation; disabled?: boolean }
 }
 
 function DictationBarInner({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
-	const { phase, error, levelRef, toggle, active, clearError, blocked, setupRow } = dictation;
+	const { phase, error, levelRef, toggle, active, clearError, blocked, setupRow, usedCredits, creditWall } = dictation;
 	const { open: openSettings } = useSettingsDialog();
 	const row = setupRow ?? (error === DICTATION_KEYLESS ? "dictation" : null);
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
@@ -358,22 +370,37 @@ function DictationBarInner({ dictation, disabled = false }: { dictation: Dictati
 		return () => ro.disconnect();
 	}, [active]);
 	if (!active) {
-		return <Hint label={error ?? "Dictate"} action={error ? undefined : "toggle-dictation"} side="top">
-			<button type="button" onClick={() => {
-				if (row) { clearError(); openSettings("keys", row); } else toggle();
-			}} disabled={disabled || blocked} aria-label={error ? `Dictation failed: ${error}` : "Start dictation"} data-testid="dictation-toggle"
-				className="flex h-7 w-full min-w-9 items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 px-2 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground coarse:min-h-8">
-				<MicIcon className="size-3.5 shrink-0" /><span className="max-w-full truncate">{error ?? "Dictate"}</span>
-			</button>
-		</Hint>;
+		const label = error && !creditWall ? error : DICTATION_COPY.control;
+		return <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+			<Hint label={error ?? `${DICTATION_COPY.control} · ${DICTATION_COPY.cost}`} action={error ? undefined : "toggle-dictation"} side="top">
+				<button type="button" onClick={() => {
+					if (row) { clearError(); openSettings("keys", row); } else toggle();
+				}} disabled={disabled || blocked} aria-label={error ? `Dictation failed: ${error}` : "Start dictation"} data-testid="dictation-toggle"
+					className="flex h-7 w-full min-w-9 items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 px-2 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground coarse:min-h-8">
+					<MicIcon className="size-3.5 shrink-0" /><span className="max-w-full truncate">{label}</span>
+				</button>
+			</Hint>
+			<span data-testid="dictation-cost" className="shrink-0 text-[11px] text-muted-foreground">{DICTATION_COPY.cost}</span>
+			{creditWall && (
+				<span role="status" data-testid="dictation-wall" className="shrink-0 text-[11px] text-error">
+					{DICTATION_COPY.wallTitle}. {DICTATION_COPY.wallBody}
+				</span>
+			)}
+			{usedCredits !== null && (
+				<span data-testid="dictation-used" className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+					{DICTATION_COPY.used(usedCredits)}
+				</span>
+			)}
+		</div>;
 	}
 	return <div className="flex w-full min-w-0 items-center gap-2" data-testid="dictation-bar">
-		<Hint label="Stop dictation (Esc)" side="top">
+		<Hint label={`${DICTATION_COPY.stop} (Esc)`} side="top">
 			<button type="button" onClick={toggle} disabled={phase === "stopping"} aria-label="Stop dictation" data-testid="dictation-toggle"
 				className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20">
-				{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}Stop
+				{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}{DICTATION_COPY.stop}
 			</button>
 		</Hint>
+		<span role="status" data-testid="dictation-listening" className="shrink-0 text-xs text-muted-foreground">{DICTATION_COPY.recording}</span>
 		<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
 		<div ref={meterRef} className="flex h-4 min-w-0 flex-1 items-center gap-[2px]" data-testid="dictation-meter">
 			{levels.slice(-cellCount).map((v, i) => <span key={i} className="min-w-0 flex-1 rounded-full bg-foreground/40" style={{ height: `${2 + Math.round(v * 14)}px` }} />)}

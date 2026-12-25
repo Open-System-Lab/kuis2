@@ -9,11 +9,19 @@
  * this server. The token is only checked at the WebSocket handshake, so
  * long dictation sessions survive the TTL fine (Deepgram docs).
  *
+ * Dictation is paid from the host's credit ledger (src/core/dictation-billing.ts):
+ * no credit balance → 402 credit_exhausted (the wall). The response carries
+ * `max_ms`, the longest recording the balance allows, so the recorder stops
+ * itself at the allowance / 20-credit session cap.
+ *
  * NOTE: the key needs ≥ Member permission in the Deepgram console to call
  * /auth/grant (their docs, token-based auth FAQ) — plain read/transcribe
  * keys return FORBIDDEN here.
  */
+import { requestHostId } from "@/src/server";
+import { dictationAllowance } from "@/src/server";
 import { keyValue } from "@/src/server";
+import { dictationWallText } from "@/src/core";
 
 /** Map an upstream Deepgram /auth/grant non-OK response to an actionable client message. */
 function formatTokenGrantError(status: number, detail: string): string {
@@ -26,13 +34,22 @@ function formatTokenGrantError(status: number, detail: string): string {
 	return `Deepgram token grant failed (${status}): ${detail.slice(0, 200)}`;
 }
 
-export async function GET() {
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+export async function GET(req?: Request) {
+	const hostId = requestHostId(req ?? new Request("http://localhost/api/stt/token"));
+	if (!hostId) return Response.json({ error: "Host login required" }, { status: 401, headers: NO_STORE });
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (!key) {
 		return Response.json(
 			{ message: "No DEEPGRAM_API_KEY — add it to auth.json (desktop) or .env.local (dev)." },
-			{ status: 503 },
+			{ status: 503, headers: NO_STORE },
 		);
+	}
+	const { balance, allowanceMs } = dictationAllowance(hostId);
+	if (allowanceMs <= 0) {
+		const wall = dictationWallText();
+		return Response.json({ code: "credit_exhausted", error: wall, message: wall }, { status: 402, headers: NO_STORE });
 	}
 
 	try {
@@ -45,15 +62,15 @@ export async function GET() {
 			const detail = await res.text();
 			return Response.json(
 				{ message: formatTokenGrantError(res.status, detail) },
-				{ status: 502 },
+				{ status: 502, headers: NO_STORE },
 			);
 		}
 		const data = (await res.json()) as { access_token?: string };
 		if (!data.access_token) {
-			return Response.json({ message: "Deepgram grant returned no token" }, { status: 502 });
+			return Response.json({ message: "Deepgram grant returned no token" }, { status: 502, headers: NO_STORE });
 		}
-		return Response.json({ token: data.access_token });
+		return Response.json({ token: data.access_token, max_ms: allowanceMs, balance }, { headers: NO_STORE });
 	} catch {
-		return Response.json({ message: "Deepgram unreachable" }, { status: 502 });
+		return Response.json({ message: "Deepgram unreachable" }, { status: 502, headers: NO_STORE });
 	}
 }

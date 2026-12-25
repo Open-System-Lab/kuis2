@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, afterEach, describe, it } from "node:test";
+import { after, afterEach, beforeEach, describe, it } from "node:test";
 
 const originalFetch = globalThis.fetch;
 const originalAuthFile = process.env.LH_AUTH_FILE;
@@ -20,11 +20,18 @@ delete process.env.DEEPGRAM_API_KEY;
 delete process.env.LH_IGNORE_ENV_KEYS;
 
 const { GET } = await import("../app/api/stt/token/route.ts");
+const { grantCredits } = await import("../src/server/turn-limits.ts");
+const { roomDb } = await import("../src/server/rooms.ts");
 
 function restoreEnvVar(name: "LH_AUTH_FILE" | "LH_DATA_DIR" | "DEEPGRAM_API_KEY" | "LH_IGNORE_ENV_KEYS", value: string | undefined) {
 	if (value === undefined) delete process.env[name];
 	else process.env[name] = value;
 }
+
+beforeEach(() => {
+	// Dictation is credit-only: every token mint needs a positive balance.
+	grantCredits("breakglass", 1000, "test-seed");
+});
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
@@ -182,13 +189,47 @@ describe("GET /api/stt/token", () => {
 		}) as typeof fetch;
 
 		const res = await GET();
-		const body = (await res.json()) as { token?: string };
+		const body = (await res.json()) as { token?: string; max_ms?: number; balance?: number };
 
 		assert.equal(res.status, 200);
 		assert.equal(body.token, "short-lived-token");
+		assert.equal(body.max_ms, 600_000, "20 credits / 10 minutes allowance for a large balance");
+		assert.ok((body.balance ?? 0) > 0);
 		assert.equal(capturedUrl, "https://api.deepgram.com/v1/auth/grant");
 		assert.equal(capturedInit?.method, "POST");
 		assert.equal((capturedInit?.headers as Record<string, string>)?.Authorization, "Token dg-test-key-0123456789");
 		assert.equal(capturedInit?.body, JSON.stringify({ ttl_seconds: 300 }));
+	});
+
+	it("returns 402 credit_exhausted with the wall message and never calls Deepgram when the host has no credit", async () => {
+		roomDb().prepare("DELETE FROM credit_ledger WHERE host_id = ?").run("breakglass");
+		process.env.DEEPGRAM_API_KEY = "dg-test-key-0123456789";
+		let fetchCalled = false;
+		globalThis.fetch = (async () => {
+			fetchCalled = true;
+			return Response.json({ access_token: "unexpected" });
+		}) as typeof fetch;
+
+		const res = await GET();
+		const body = (await res.json()) as { code?: string; error?: string; message?: string };
+
+		assert.equal(res.status, 402);
+		assert.equal(body.code, "credit_exhausted");
+		assert.equal(body.error, "Kredit Anda habis. Isi kredit untuk memakai Dikte.");
+		assert.equal(body.message, body.error);
+		assert.equal(fetchCalled, false);
+	});
+
+	it("returns 401 without a host session", async () => {
+		const saved = process.env.KUIS2_TEST_HOST;
+		delete process.env.KUIS2_TEST_HOST;
+		try {
+			const res = await GET();
+			const body = (await res.json()) as { error?: string };
+			assert.equal(res.status, 401);
+			assert.equal(body.error, "Host login required");
+		} finally {
+			if (saved !== undefined) process.env.KUIS2_TEST_HOST = saved;
+		}
 	});
 });

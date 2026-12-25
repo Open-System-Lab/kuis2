@@ -41,7 +41,11 @@ async function fixture(options: { prepareSubmission?: PreparePluginQuestionSubmi
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [key, value] of Object.entries({ React, window: dom.window, document: dom.document, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: class { observe() {} disconnect() {} },
 		navigator: { userAgent: "", platform: "", mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } }, WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
-		fetch: async (url: string) => { if (url === "/api/stt/token") return Response.json({ token: "fake" }); assert.equal(url, "/api/settings"); return Response.json({ settings: { version: 1, dictation: { language: "en" } }, dictationEngine: "deepgram" }); },
+		fetch: async (url: string) => {
+			if (url === "/api/stt/token") return Response.json({ token: "fake", max_ms: 600_000, balance: 100 });
+			if (url === "/api/stt/usage") return Response.json({ credits: 2, balance: 98 });
+			assert.equal(url, "/api/settings"); return Response.json({ settings: { version: 1, dictation: { language: "en" } }, dictationEngine: "deepgram" });
+		},
 	})) { previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key)); Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); }
 	restore = () => { for (const [key, descriptor] of previous) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; };
 	Socket.all = [];
@@ -490,7 +494,7 @@ for (const change of ["question key", "reveal"] as const) test(`host-thinking ca
 	assert.deepEqual(f.state.fallback, []); assert.equal(f.state.sent.length, 0);
 });
 
-test("unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in", async () => {
 	const f = await fixture({ check: true }); assert.equal(f.state.mic, true); assert.equal(f.state.mounts, 0, "no plugin slot runs before check reveal");
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); f.socket.final("reading"); });
 	await act(async () => { (document.querySelector('[data-testid="teach-check-reveal"]') as HTMLElement).click(); });
@@ -498,7 +502,7 @@ test("unrevealed check finishes reading speech before reveal, then shows disable
 	await act(async () => { f.socket.final("tail"); f.socket.end(); });
 	assert.equal(f.draft.readingThinking, "reading tail"); assert.equal(f.state.reveal, false);
 	await f.render(); assert.equal(f.state.mic, false); assert.ok(document.querySelector('[data-testid="reading-thinking-field"]'));
-	const mic = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("Dictate")); assert.ok(mic); assert.equal(mic.hasAttribute("disabled"), true);
+	const mic = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("Dikte")); assert.ok(mic); assert.equal(mic.hasAttribute("disabled"), true);
 	await f.commandSubmit(); const input = f.state.sent[0]!; if (input.type === "plugin-question-answer") { assert.equal(input.readingThinking, "reading tail"); assert.equal("thinking" in input, false); }
 	assert.deepEqual(f.state.fallback, []);
 });
@@ -604,7 +608,7 @@ test("renderer replacement cancels an old capture rather than delivering it to t
 	assert.equal(f.dictation.active, false); assert.deepEqual(replacementSpeech, []); assert.deepEqual(f.state.speech, []); assert.deepEqual(f.state.fallback, []);
 });
 
-test("failed speech aborts question reveal, retains reading and allows an explicit retry", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("failed speech aborts question reveal, retains reading and allows an explicit retry", async () => {
 	const f = await fixture({ check: true });
 	f.draft.readingThinking = "existing reading"; await f.render();
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); });
@@ -616,7 +620,7 @@ test("failed speech aborts question reveal, retains reading and allows an explic
 	await act(async () => { reveal().click(); }); assert.equal(f.state.reveal, false);
 });
 
-test("failed speech aborts plugin answer submission and releases its latch", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("failed speech aborts plugin answer submission and releases its latch", async () => {
 	const f = await fixture({ thinking: true });
 	f.draft.thinking = "existing thinking"; await f.render();
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); });
@@ -628,7 +632,7 @@ test("failed speech aborts plugin answer submission and releases its latch", { s
 	await f.commandSubmit(); assert.equal(f.state.sent.length, 1);
 });
 
-test("failed speech aborts unavailable plugin dismissal and releases its latch", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("failed speech aborts unavailable plugin dismissal and releases its latch", async () => {
 	const f = await fixture({ missing: true, thinking: true });
 	f.draft.thinking = "existing thinking"; await f.render();
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); });

@@ -89,6 +89,7 @@ const testData = mkdtempSync(path.join(tmpdir(), "lh-dictation-settings-"));
 process.env.LH_DATA_DIR = testData;
 after(() => { rmSync(testData, { recursive: true, force: true }); });
 const { readSettings, writeSettings } = await import("../src/store/settings.ts");
+const { readHostSettings } = await import("../src/server/host-settings.ts");
 
 it("the section route persists language independently and rejects unsupported values without writing", async () => {
 	const { PUT } = await import("../app/api/settings/[section]/route.ts");
@@ -105,5 +106,8 @@ it("the section route persists language independently and rejects unsupported va
 		method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ autoUpdate: true }),
 	}), { params: Promise.resolve({ section: "general" }) });
 	assert.equal(general.status, 200);
-	assert.deepEqual(readSettings(), { ...saved, general: { autoUpdate: true } }, "auto-update cannot erase dictation language");
+	// general is a per-host overlay now (owner multi-teacher 2026-12-25): it
+	// must not touch the global record that carries the shared dictation section.
+	assert.deepEqual(readSettings(), saved, "auto-update cannot erase dictation language");
+	assert.deepEqual(readHostSettings("breakglass").general, { autoUpdate: true });
 });

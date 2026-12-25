@@ -60,6 +60,8 @@ async function fixture(pathname: string, component: React.ReactNode, messages = 
 			const url = String(input);
 			if (url === "/api/settings") return Response.json({ settings: { version: 1, dictation: { engine: "parakeet" } }, dictationEngine: "parakeet" });
 			if (url === "/api/stt/local") return Response.json({ model: { state: "ready" } });
+			if (url === "/api/stt/quota") return Response.json({ balance: 100, allowance_ms: 600_000 });
+			if (url === "/api/stt/usage") return Response.json({ credits: 2, balance: 98 });
 			if (url === "/api/stt/transcribe/parakeet") { uploads++; return new Promise<Response>(resolve => { rejectClip = resolve; }); }
 			if (init?.method === "POST") { posts++; return Response.json({ message: "Unexpected POST" }, { status: 500 }); }
 			if (url === "/api/models") return Response.json({ providers: [], models: [], slots: {} });
@@ -95,7 +97,7 @@ async function submitForm(button: HTMLButtonElement) {
 	await act(async () => { button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
 }
 
-test("Home has no Dictate or paperclip controls when signed in", { skip: "kuis2: Dictate and file-upload are disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("Home aborts pending session creation and retains the typed draft on failed speech", async () => {
 	const f = await fixture("/", <Home initialConfigured={false} rendering={false} />);
 	try {
 		await type("typed topic"); await f.dictate();
@@ -106,7 +108,7 @@ test("Home has no Dictate or paperclip controls when signed in", { skip: "kuis2:
 	} finally { await f.close(); }
 });
 
-test("DraftShell aborts pending send on provider failure and allows an explicit new send", { skip: "kuis2: Dictate and file-upload are disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("DraftShell aborts pending send on provider failure and allows an explicit new send", async () => {
 	const sent: string[] = [];
 	function Draft() { const [text, setText] = useState("typed topic"); return <DraftShell busy={false} text={text} onChange={setText} onSend={() => { sent.push(text); }} />; }
 	const f = await fixture("/chat/new", <Draft />);
@@ -151,7 +153,7 @@ test("native check reveal via click, reading input or bare Enter aborts on faile
 	} finally { await f.close(); }
 });
 
-test("Plugin standard composer keeps its draft and does not report transcription as a plugin callback failure", { skip: "kuis2: Dictate and file-upload are disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("Plugin standard composer keeps its draft and does not report transcription as a plugin callback failure", async () => {
 	const sent: string[] = [], reported: unknown[] = [];
 	function Draft() { const [value, setValue] = useState("typed message"); return <PluginStandardComposer composer={{ value, onChange: setValue, onSend: () => { sent.push(value); } }} dictation={{ onTranscript: setValue }} model={{ value: undefined, onChange() {} }} thinking={{ model: undefined, value: "off", onChange() {} }} onError={error => reported.push(error)} />; }
 	const f = await fixture("/plugins/fixture/overview", <Draft />);
@@ -163,7 +165,7 @@ test("Plugin standard composer keeps its draft and does not report transcription
 	} finally { await f.close(); }
 });
 
-test("side send, close and navigation leave the companion and draft intact on failed speech", { skip: "kuis2: side-thread Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
+test("side send, close and navigation leave the companion and draft intact on failed speech", async () => {
 	const messages: LhMessage[] = [
 		{ ...lesson[0]!, id: "earlier", content: [{ type: "text", text: "Earlier lesson." }], stopReason: "stop" } as LhMessage,
 		{ role: "user", id: "learner", timestamp: 2, content: "I follow." },
