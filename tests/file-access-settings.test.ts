@@ -109,7 +109,10 @@ describe("settings HTTP and safe repair", () => {
 		assert.deepEqual(readSettings()?.agent?.fileAccess, { restricted: false, folders: [a, b] });
 		assert.equal((await put("agent", { tools: { pdf: false }, fileAccess: { restricted: true, folders: [] } })).status, 200);
 		assert.throws(() => resolveSourcePath(path.join(a, "notes.md")), /allowed folders/);
-		assert.deepEqual(readSettings()?.appearance, { theme: "catppuccin-mocha" });
+		// appearance is per host now; the shared record must not carry this host's theme.
+		assert.equal(readSettings()?.appearance, undefined);
+		const { readHostSettings } = await import("../src/server/host-settings.ts");
+		assert.deepEqual(readHostSettings("breakglass").appearance, { theme: "catppuccin-mocha" });
 	});
 	it("invalid writes return 400 without altering a valid restricted record", async () => {
 		await stored({ version: 1, agent: { fileAccess: { restricted: true, folders: [a] } } });

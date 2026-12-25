@@ -16,14 +16,21 @@
  * with live legacy Deepgram key presence.
  */
 
-import { readSettingsSnapshot, fileAccessConfigurationError, keyValue } from "@/src/server";
+import { readSettingsSnapshot, fileAccessConfigurationError, keyValue, readHostSettings } from "@/src/server";
+import { requestHostId } from "@/src/server";
 import { selectedDictationEngine } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request?: Request) {
 	const fileAccessError = fileAccessConfigurationError();
-	const { settings, dictationRoutingValid } = readSettingsSnapshot();
+	const { settings: baseSettings, dictationRoutingValid } = readSettingsSnapshot();
+	// Non-admin sections (appearance etc.) are per host: overlay this teacher's rows.
+	const hostId = request ? requestHostId(request) : null;
+	const overlay = hostId ? readHostSettings(hostId) : {};
+	const settings = baseSettings || Object.keys(overlay).length
+		? { version: 1, ...(baseSettings ?? {}), ...overlay }
+		: null;
 	// Runtime selection, not part of the saved record: only an explicit
 	// choice or an existing Deepgram key enables dictation. Reconfirmed
 	// by the recorder before it captures any audio.

@@ -8,6 +8,7 @@ export * from "./chat-handler.ts";
 export * from "./events-stream.ts";
 export * from "./chats.ts";
 export * from "./rooms.ts";
+export * from "./host-settings.ts";
 export * from "./host-access.ts";
 export * from "./graph.ts";
 export * from "./source-organization.ts";
@@ -53,6 +54,7 @@ export { localSttStatusResponse, localSttDownloadResponse, localSttRemoveRespons
 export { fileAccessConfigurationError } from "./file-access.ts";
 export * from "./turn-liveness.ts";
 export * from "./turn-limits.ts";
+export * from "./dictation-credits.ts";
 export * from "./billing.ts";
 export * from "./turn-runs.ts";
 export * from "./dismissal-park.ts";

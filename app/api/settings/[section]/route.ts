@@ -31,7 +31,7 @@
  */
 
 import { isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type DictationSettings, type ModelsSettings } from "@/src/core";
-import { isAdminHost, requestHostId } from "@/src/server";
+import { isAdminHost, requestHostId, readHostSettings, writeHostSettingsSection, isHostSettingsSection } from "@/src/server";
 import {
 	SETTINGS_SECTIONS,
 	allSegmentPaths,
@@ -74,7 +74,12 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 		return Response.json({ error: parsed.error }, { status: 400 });
 	}
 	// Compare against the same record that this whole-section write replaces.
-	const record = readSettingsRecord() ?? { version: 1 };
+	const globalRecord = readSettingsRecord() ?? { version: 1 };
+	const hostId = requestHostId(request);
+	// Per-host sections (appearance/general/graph/compaction) resolve against the
+	// host's own overlay; admin/provider sections keep the shared global record.
+	const perHost = isHostSettingsSection(section) && hostId !== null;
+	const record = perHost ? { ...globalRecord, ...readHostSettings(hostId!) } : globalRecord;
 	let agentHealed: AgentSettings | undefined;
 
 	// Section-specific cross-validation (against the catalog / the prompt
@@ -149,7 +154,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 
 	// Read-modify-write ONE section of the record; everything else rides
 	// along untouched (other sections, unknown keys — sanitize preserves).
-	const next = { ...record, [section]: sectionOut };
+	const next = perHost ? globalRecord : { ...record, [section]: sectionOut };
 	if (section === "dictation" && (record.dictation?.customBaseUrl ?? "") !== ((sectionOut as DictationSettings).customBaseUrl ?? "")) {
 		try {
 			// Rebinding must not retain a usable credential even if a later
@@ -158,6 +163,17 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 		} catch {
 			return Response.json({ error: "Unable to clear the previous custom transcription credential." }, { status: 500 });
 		}
+	}
+	if (perHost) {
+		// Heal the shared record (e.g. malformed fileAccess policy → fail-closed
+		// sanitized record) without writing this host's section into it, then
+		// store the section in the host overlay.
+		const healedGlobal = writeSettingsRecord(next);
+		writeHostSettingsSection(hostId!, section as Parameters<typeof writeHostSettingsSection>[1], sectionOut);
+		const stored = { ...healedGlobal, ...readHostSettings(hostId!), [section]: sectionOut };
+		refreshWorkerRequestAdmission();
+		const fileAccessError = fileAccessConfigurationError();
+		return Response.json({ settings: stored, ...(fileAccessError ? { fileAccessError } : {}) });
 	}
 	const stored = writeSettingsRecord(next);
 	// Only a successful durable write changes admission. Increasing the
