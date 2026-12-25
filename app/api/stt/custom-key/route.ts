@@ -1,15 +1,13 @@
-import { customSttKeyGet, customSttKeyMutation } from "@/src/server";
+import { customSttKeyGet, customSttKeyMutation, isAdminHost, requestHostId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request) {
-	return customSttKeyGet(request);
+function adminOnly(handler: (request: Request) => Response | Promise<Response>) {
+	return (request: Request) => isAdminHost(requestHostId(request))
+		? handler(request)
+		: Response.json({ error: "Admin only" }, { status: 403 });
 }
 
-export function PUT(request: Request) {
-	return customSttKeyMutation(request);
-}
-
-export function DELETE(request: Request) {
-	return customSttKeyMutation(request);
-}
+export const GET = adminOnly(customSttKeyGet);
+export const PUT = adminOnly(customSttKeyMutation);
+export const DELETE = adminOnly(customSttKeyMutation);

@@ -27,9 +27,11 @@
 
 import {
 	allSegmentPaths,
+	isAdminHost,
 	isValidSegmentPath,
 	promptOverrides,
 	readSettingsRecord,
+	requestHostId,
 	writeSettingsRecord,
 } from "@/src/server";
 
@@ -43,6 +45,7 @@ function segmentPathFrom(segments: string[]): string | null {
 }
 
 export async function PUT(request: Request, ctx: { params: Promise<{ segment: string[] }> }) {
+	if (!isAdminHost(requestHostId(request))) return Response.json({ error: "Admin only" }, { status: 403 });
 	const { segment } = await ctx.params;
 	const path = segmentPathFrom(segment);
 	if (!path) return Response.json({ error: "invalid segment path" }, { status: 400 });
@@ -60,7 +63,8 @@ export async function PUT(request: Request, ctx: { params: Promise<{ segment: st
 	return Response.json({ path, text: body.text });
 }
 
-export async function DELETE(_request: Request, ctx: { params: Promise<{ segment: string[] }> }) {
+export async function DELETE(request: Request, ctx: { params: Promise<{ segment: string[] }> }) {
+	if (!isAdminHost(requestHostId(request))) return Response.json({ error: "Admin only" }, { status: 403 });
 	const { segment } = await ctx.params;
 	const path = segmentPathFrom(segment);
 	if (!path) return Response.json({ error: "invalid segment path" }, { status: 400 });

@@ -122,7 +122,7 @@ test("desktop catalog GET settles repeated discovery failures, preserves status 
 		}
 		// The HTTP POST snapshot shares the UI projection; it must not run another account discovery.
 		delete process.env.OPENAI_API_KEY;
-		const post = await POST(); assert.equal(post.status, 200);
+		const post = await POST(new Request("http://test/api/models", { method: "POST" })); assert.equal(post.status, 200);
 		assert.equal(provider((await post.json()).catalog).catalogError, chatGPTStatus().catalogError);
 		discoveryFailed = false;
 		const recovered = await get();

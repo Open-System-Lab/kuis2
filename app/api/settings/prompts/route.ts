@@ -16,11 +16,12 @@
  * PUT/DELETE /api/settings/prompts/[...segment].
  */
 
-import { effectivePromptSegments, readSettingsRecord } from "@/src/server";
+import { effectivePromptSegments, isAdminHost, readSettingsRecord, requestHostId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+	if (!isAdminHost(requestHostId(request))) return Response.json({ error: "Admin only" }, { status: 403 });
 	const switches = readSettingsRecord()?.agent?.prompts ?? {};
 	return Response.json({
 		prober: effectivePromptSegments("prober", switches),

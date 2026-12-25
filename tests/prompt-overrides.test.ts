@@ -44,7 +44,8 @@ const { promptOverrides } = await import("../src/store/prompt-overrides.ts");
 // Request/Response), isolated under the same temp LH_DATA_DIR.
 const { PUT: putSettingsSection } = await import("../app/api/settings/[section]/route.ts");
 const { PUT: putPromptText, DELETE: deletePromptText } = await import("../app/api/settings/prompts/[...segment]/route.ts");
-const { GET: getPromptSegments } = await import("../app/api/settings/prompts/route.ts");
+const { GET: getPromptSegmentsRaw } = await import("../app/api/settings/prompts/route.ts");
+const getPromptSegments = () => getPromptSegmentsRaw(new Request("http://test/api/settings/prompts"));
 const { readSettingsRecord } = await import("../src/server/index.ts");
 
 /** The REAL repo prompts dir this suite must never touch (read-only). */

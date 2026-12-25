@@ -2,8 +2,10 @@ import {
 	clampChatLevel,
 	effectiveSettings,
 	getChat,
+	isAdminHost,
 	ownChat,
 	parseSettingsBody,
+	requestHostId,
 	stores,
 	validateChatSettings,
 } from "@/src/server";
@@ -26,6 +28,7 @@ import type { ChatSettings } from "@/src/core";
  * (src/server/settings-body.ts, default-settings wave 2026-09-18).
  */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+	if (!isAdminHost(requestHostId(req))) return Response.json({ error: "Admin only" }, { status: 403 });
 	const { id } = await params;
 	const gate = ownChat(req, id);
 	if (gate instanceof Response) return gate;
