@@ -30,6 +30,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { breakglassCookieValue } from "./lib/smoke-host-cookie.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const outArg = process.argv.indexOf("--out");
@@ -427,7 +428,8 @@ async function openChat(page, origin, id, font) {
 
 async function main() {
 	fs.mkdirSync(out, { recursive: true });
-	const origin = await startServer(seedData());
+	const data = seedData();
+	const origin = await startServer(data);
 	const browser = await puppeteer.launch({
 		headless: true,
 		...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
@@ -438,6 +440,7 @@ async function main() {
 	});
 	try {
 		const page = await browser.newPage();
+		await page.setCookie({ name: "kuis2_host", value: breakglassCookieValue(data), domain: "127.0.0.1", path: "/" });
 		page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
 		page.on("pageerror", (e) => consoleErrors.push(e.message));
 		page.on("response", (r) => { if (r.status() >= 400) consoleErrors.push(`${r.status()} ${r.url()}`); });

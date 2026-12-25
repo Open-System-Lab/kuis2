@@ -30,6 +30,7 @@ import { verifyProviderRuntime } from "./smoke-provider-runtime.mjs";
 import { createPluginSmokeFixture, verifyPluginServer } from "./smoke-plugin-runtime.mjs";
 import { verifyCorePlugins } from "./smoke-core-plugins.mjs";
 import { verifyCompressionRuntime } from "./smoke-compression-runtime.mjs";
+import { breakglassCookieHeader } from "./lib/smoke-host-cookie.mjs";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -68,9 +69,9 @@ function freePort() {
 }
 
 /** One GET; resolves the status code (0 = connection refused/failed). */
-function get(url) {
+function get(url, headers = {}) {
 	return new Promise((resolve) => {
-		const req = http.get(url, (res) => {
+		const req = http.get(url, { headers }, (res) => {
 			res.resume();
 			resolve(res.statusCode ?? 0);
 		});
@@ -107,6 +108,7 @@ async function main() {
 	const authFile = path.join(home, "auth.json");
 	fs.writeFileSync(authFile, "{}\n", "utf-8");
 	createPluginSmokeFixture(home);
+	const cookieHeaders = { cookie: breakglassCookieHeader(dataDir) };
 	const imports = [];
 	if (ISOLATED_MODE) {
 		// Reject absolute import escapes as well as incidental upward resolution.
@@ -187,14 +189,14 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 		if (boot !== 200) throw new Error(`server never answered 200 on ${url}/login (last status: ${boot})`);
 		console.log(`[smoke-server] boot ok: GET /login → 200 (${url})`);
 
-		// 2) API surface: every probe must be 200.
+		// 2) API surface: every probe must be 200 (signed host cookie).
 		for (const route of PROBES) {
-			const status = await get(url + route);
+			const status = await get(url + route, cookieHeaders);
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}
-		await verifyCorePlugins({ root: ROOT, standalone, dataDirectory: dataDir, url });
-		await verifyPluginServer(url, home);
+		await verifyCorePlugins({ root: ROOT, standalone, dataDirectory: dataDir, url, headers: cookieHeaders });
+		await verifyPluginServer(url, home, cookieHeaders);
 		if (BROWSER_MODE) {
 			const { verifyPluginBrowser } = await import("./smoke-plugin-browser.mjs");
 			const evidenceDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-browser-evidence-"));
