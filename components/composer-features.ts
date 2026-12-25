@@ -3,5 +3,5 @@
  * file-upload (paperclip, file pickers, file drops) are off in the rendered
  * product. Keep the code paths; flip a flag to re-enable.
  */
-export const COMPOSER_DICTATION_ENABLED = false;
-export const COMPOSER_ATTACH_ENABLED = false;
+export const COMPOSER_DICTATION_ENABLED = process.env.NEXT_PUBLIC_COMPOSER_DICTATION !== "0";
+export const COMPOSER_ATTACH_ENABLED = process.env.NEXT_PUBLIC_COMPOSER_ATTACH !== "0";

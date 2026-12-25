@@ -48,6 +48,9 @@ jobs:
       - name: Clear test-created runtime dirs before build
         run: rm -rf data .env .env.* auth.json
       - name: Next build (standalone)
+        env:
+          NEXT_PUBLIC_COMPOSER_DICTATION: "0"
+          NEXT_PUBLIC_COMPOSER_ATTACH: "0"
         run: npm run build
       - name: Curate standalone (static, public, plugin payload, safety refusals)
         run: node scripts/build-server.mjs

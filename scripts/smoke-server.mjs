@@ -180,12 +180,12 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 		const deadline = Date.now() + BOOT_TIMEOUT_MS;
 		while (Date.now() < deadline) {
 			if (exited) throw new Error(`server exited before answering on ${url}`);
-			boot = await get(url);
+			boot = await get(url + "/login");
 			if (boot === 200) break;
 			await new Promise((r) => setTimeout(r, POLL_MS));
 		}
-		if (boot !== 200) throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
-		console.log(`[smoke-server] boot ok: GET / → 200 (${url})`);
+		if (boot !== 200) throw new Error(`server never answered 200 on ${url}/login (last status: ${boot})`);
+		console.log(`[smoke-server] boot ok: GET /login → 200 (${url})`);
 
 		// 2) API surface: every probe must be 200.
 		for (const route of PROBES) {
