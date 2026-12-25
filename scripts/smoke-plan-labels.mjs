@@ -136,7 +136,7 @@ function seedData() {
 async function startServer(data) {
 	if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("No production build: run `npm run build` first.");
 	const port = await freePort();
-	const env = { ...process.env, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1", LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" };
+	const env = { ...process.env, NODE_ENV: "test", KUIS2_TEST_HOST: "1", PORT: String(port), HOSTNAME: "127.0.0.1", LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1" };
 	// output: "standalone" — `next start` refuses this config; run the built
 	// server directly (scripts/build-server.mjs has copied static + public).
 	server = spawn(process.execPath, [path.join(".next", "standalone", "server.js")], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
