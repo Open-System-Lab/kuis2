@@ -6,7 +6,7 @@ Public License v3.0 (see LICENSE).
 
 Upstream: https://github.com/amosblomqvist/learnharness
 
-Live app: https://kuis2.fitrafep.com · Source: https://github.com/Open-System-Lab/openmastery
+Live app: https://openmastery.app · Source: https://github.com/Open-System-Lab/openmastery
 
 Modifications in this fork:
 - Renamed the user-visible product to OpenMastery (formerly openquiz);

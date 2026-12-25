@@ -8,7 +8,7 @@ and optional reasoning; Scratch blocks render in the chat. Two modes: **Ruang
 kelas live** (teach) and **Belajar mandiri** (practice). EN + ID.
 
 Fork of [LearnHarness](https://github.com/amosblomqvist/learnharness) under
-AGPL-3.0 (see `LICENSE`, `NOTICE`). Live: https://kuis2.fitrafep.com ·
+AGPL-3.0 (see `LICENSE`, `NOTICE`). Live: https://openmastery.app ·
 Source: https://github.com/Open-System-Lab/openmastery
 
 Run (Docker, one container + volume):
