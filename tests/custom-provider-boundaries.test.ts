@@ -54,7 +54,7 @@ test("new keys have no arbitrary minimum; the exact probed key is stored", async
 });
 test("actual GET /api/keys fully redacts every custom key length and preserves other providers", async () => {
 	const inventory = await import("../app/api/keys/route.ts");
-	const rows = async () => (await (await inventory.GET()).json()).keys as import("../src/core/auth-keys.ts").AuthKeyStatus[];
+	const rows = async () => (await (await inventory.GET(new Request("http://127.0.0.1/api/keys"))).json()).keys as import("../src/core/auth-keys.ts").AuthKeyStatus[];
 	assert.equal(keys.saveKey("OPENAI_API_KEY", "ordinary-provider-key-abcd").ok, true);
 	const ordinary = (await rows()).find(row => row.id === "OPENAI_API_KEY")!;
 	assert.equal(ordinary.masked, "…abcd (26 chars)");
