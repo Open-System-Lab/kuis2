@@ -121,6 +121,8 @@ export function isPublicPath(pathname: string): boolean {
 	if (pathname === "/api/auth/google" || pathname === "/api/auth/callback/google" || pathname === "/api/auth/logout") return true;
 	if (pathname === "/api/limits") return true;
 	if (pathname === "/api/billing/doku") return true;
+	// Payer lands here from DOKU's result page (logged out); it reads the invoice from the DB only.
+	if (pathname === "/api/billing/doku/return") return true;
 	if (pathname === "/api/room/join" || pathname === "/api/room/guest" || pathname === "/api/room/answer") return true;
 	return false;
 }

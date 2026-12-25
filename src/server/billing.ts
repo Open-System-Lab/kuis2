@@ -12,7 +12,7 @@
  *                 + "Request-Target:<path>\nDigest:<digest>"))
  *
  * Env: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production,
- *      DOKU_NOTIFY_TARGET (default /api/billing/doku/notify),
+ *      DOKU_NOTIFY_TARGET (default /api/billing/doku),
  *      DOKU_PAYMENT_TARGET (default /checkout/v1/payment).
  */
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -21,8 +21,8 @@ import { packDef } from "../core/plans.ts";
 import { grantCredits, hostCreditBalance } from "./turn-limits.ts";
 
 export const DOKU_PAYMENT_TARGET = "/checkout/v1/payment";
-/** Path DOKU signs as Request-Target for a notification (override: DOKU_NOTIFY_TARGET). */
-export const DOKU_NOTIFY_TARGET = "/api/billing/doku/notify";
+/** Path DOKU signs as Request-Target for a notification (override: DOKU_NOTIFY_TARGET). Live path is /api/billing/doku (Pitura's channel path, override URL host-only). */
+export const DOKU_NOTIFY_TARGET = "/api/billing/doku";
 /** 24 h payment window, DOKU's unit is minutes. */
 const DUE_MINUTES = 1440;
 const DUE_MS = DUE_MINUTES * 60_000;
@@ -44,6 +44,13 @@ export function dokuPaymentTarget(env: Record<string, string | undefined> = proc
  * the invoice from the DB and redirects to /billing/selesai?number=. */
 export function returnUrlFor(invoiceNumber: string, base = process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com"): string {
 	return `${base.replace(/\/$/, "")}/api/billing/doku/return?number=${encodeURIComponent(invoiceNumber)}`;
+}
+
+/** Per-order DOKU notification override: Pitura's channel notification path is
+ * /api/billing/doku, and DOKU only accepts an override URL with the same path,
+ * so the host in this URL is what changes. */
+export function overrideNotificationUrl(base = process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com"): string {
+	return `${base.replace(/\/$/, "")}/api/billing/doku`;
 }
 
 export interface DokuConfig {
@@ -223,6 +230,7 @@ export async function mintDokuLink(
 	const body = JSON.stringify({
 		order: { amount, invoice_number: number, callback_url_result: returnUrlFor(number) },
 		payment: { payment_due_date: DUE_MINUTES },
+		additional_info: { override_notification_url: overrideNotificationUrl() },
 	});
 	const requestId = randomUUID();
 	const timestamp = dokuStamp(now);

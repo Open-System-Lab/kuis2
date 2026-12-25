@@ -113,6 +113,14 @@ test("price table: prepaid packs match marketing copy (Gratis, Paket 1/2/3)", ()
 	assert.doesNotMatch(all, /doku|ppn/i);
 });
 
+test("notification path and payer return are public; default notify target is the Pitura channel path", async () => {
+	const { isPublicPath } = await import("../src/server/room-auth.ts");
+	assert.equal(DOKU_NOTIFY_TARGET, "/api/billing/doku");
+	assert.equal(isPublicPath("/api/billing/doku"), true);
+	assert.equal(isPublicPath("/api/billing/doku/return"), true);
+	assert.equal(isPublicPath("/api/billing/doku/notify"), false);
+});
+
 test("checkout mints once, webhook grants pack turns once, duplicate/replay is a no-op", async () => {
 	const hostId = makeHost("paket@example.com");
 	const mock = fakeFetch();
@@ -135,6 +143,8 @@ test("checkout mints once, webhook grants pack turns once, duplicate/replay is a
 	assert.match(call.body, /"amount":19000/);
 	assert.match(call.body, /"invoice_number":"OM-/);
 	assert.match(call.body, /"callback_url_result":"https:\/\/kuis2\.fitrafep\.com\/api\/billing\/doku\/return\?number=OM-/);
+	// DOKU only accepts a notification override with the configured path (/api/billing/doku); the host changes.
+	assert.match(call.body, /"additional_info":\{"override_notification_url":"https:\/\/kuis2\.fitrafep\.com\/api\/billing\/doku"\}/);
 
 	// Idempotent: a second click returns the same link without a new mint.
 	const again = await startCheckout(hostId, "paket1", CFG, NOW, mock.impl);
@@ -200,9 +210,9 @@ test("bad signature / wrong target / wrong amount / unknown invoice / FAILED nev
 	const wrongTarget = signedNotify(body, { target: "/api/billing/doku/" });
 	const rTarget = handleDokuNotification(wrongTarget.raw, wrongTarget.headers, CFG, NOW);
 	assert.equal(rTarget.ok, false);
-	// The same signature verifies when the request arrives on its real path (/api/billing/doku/notify).
+	// The same signature verifies on the live notification path (/api/billing/doku).
 	const rightTarget = signedNotify(body);
-	const rOk = handleDokuNotification(rightTarget.raw, rightTarget.headers, CFG, NOW, "/api/billing/doku/notify");
+	const rOk = handleDokuNotification(rightTarget.raw, rightTarget.headers, CFG, NOW, "/api/billing/doku");
 	assert.equal(rOk.ok, true);
 	if (rOk.ok) assert.equal(rOk.body.granted, true);
 	assert.equal(hostCreditBalance(hostId), 300);
