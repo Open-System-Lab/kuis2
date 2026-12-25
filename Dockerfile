@@ -3,6 +3,7 @@
 FROM node:26-bookworm-slim AS build
 WORKDIR /app
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
+    NODE_OPTIONS=--max-old-space-size=3072 \
     NEXT_TELEMETRY_DISABLED=1 \
     NPM_CONFIG_FUND=false \
     NPM_CONFIG_AUDIT=false
