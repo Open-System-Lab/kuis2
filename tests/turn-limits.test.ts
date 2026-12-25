@@ -29,7 +29,7 @@ test("single config: 60/week, 20/session, Monday 00:00 WIB reset", () => {
 	assert.equal(TURN_LIMITS.weekly, 60);
 	assert.equal(TURN_LIMITS.perSession, 20);
 	assert.equal(TURN_LIMITS.resetLabel, "Senin 00:00 WIB");
-	assert.match(FREE_PLAN_COPY, /60 giliran AI\/minggu · 20 per sesi/);
+	assert.match(FREE_PLAN_COPY, /60 kredit AI\/minggu · 20 per sesi/);
 	assert.match(FREE_PLAN_COPY, /Senin 00:00 WIB/);
 });
 
@@ -62,8 +62,8 @@ test("usage + wall copy carry the config numbers (60/60, 20/20)", () => {
 	assert.equal(session.blocked, "session");
 	const sessionWall = turnWallCopy(session);
 	assert.ok(sessionWall);
-	assert.match(sessionWall!.title, /20\/20/);
-	assert.match(turnLimitError(session), /20\/20/);
+	assert.match(sessionWall!.title, /Sesi ini sudah 20 kredit/);
+	assert.match(turnLimitError(session), /Sesi ini sudah 20 kredit/);
 });
 
 test("one turn = one user-visible assistant reply", () => {
@@ -115,7 +115,7 @@ test("host pill: free caps, amber >=80%, red at blocked, credit drops caps", () 
 	assert.ok(ok);
 	assert.equal(ok!.text, "Sesi 7/20 · Pekan 23/60");
 	assert.equal(ok!.tone, "normal");
-	assert.equal(ok!.ariaLabel, "7 dari 20 giliran AI di sesi ini · 23 dari 60 giliran AI pekan ini · reset Senin 00:00 WIB");
+	assert.equal(ok!.ariaLabel, "7 dari 20 kredit AI di sesi ini · 23 dari 60 kredit AI pekan ini · reset Senin 00:00 WIB");
 
 	// >= 80% of EITHER cap turns amber (session 16/20, weekly 48/60).
 	assert.equal(turnPillModel(buildTurnUsage(48, 7, 0))!.tone, "amber");
@@ -129,10 +129,10 @@ test("host pill: free caps, amber >=80%, red at blocked, credit drops caps", () 
 
 	// Paid credit > 0: balance alone, caps drop, no amber/red.
 	const credit = turnPillModel(buildTurnUsage(60, 20, 0), 97)!;
-	assert.equal(credit.text, "Kredit 97 giliran");
-	// Phone compact drops "giliran" so the pill clears the 360px header.
-	assert.equal(credit.compact, "Kredit 97");
-	assert.equal(credit.ariaLabel, "Kredit 97 giliran");
+	assert.equal(credit.text, "Kredit AI 97");
+	// Phone compact keeps the same short label; it fits the 360px header.
+	assert.equal(credit.compact, "Kredit AI 97");
+	assert.equal(credit.ariaLabel, "Kredit AI 97");
 	assert.equal(credit.tone, "normal");
 
 	// Paid unlimited with no credit → nothing to print.
@@ -143,12 +143,12 @@ test("host pill: free caps, amber >=80%, red at blocked, credit drops caps", () 
 
 test("dashboard row: weekly sentence + reset; credit appended when positive", () => {
 	const free = turnUsageRow(buildTurnUsage(23, 7, 0));
-	assert.equal(free, "23/60 giliran AI minggu ini · reset Senin 00:00 WIB");
+	assert.equal(free, "23/60 kredit AI pekan ini · reset Senin 00:00 WIB");
 	const withCredit = turnUsageRow(buildTurnUsage(23, 7, 0), 97);
-	assert.equal(withCredit, "23/60 giliran AI minggu ini · reset Senin 00:00 WIB · Kredit: 97 giliran");
+	assert.equal(withCredit, "23/60 kredit AI pekan ini · reset Senin 00:00 WIB · Kredit AI: 97");
 	const unlimited = buildTurnUsage(3, 1, 0, { weekly: null, perSession: null });
 	assert.equal(turnUsageRow(unlimited), null);
-	assert.equal(turnUsageRow(unlimited, 12), "Kredit: 12 giliran");
+	assert.equal(turnUsageRow(unlimited, 12), "Kredit AI: 12");
 });
 
 test("credit ledger: additive balance, emitted in usage.credit, suppresses blocked, shows in pill/admin row", () => {
@@ -167,9 +167,9 @@ test("credit ledger: additive balance, emitted in usage.credit, suppresses block
 	assert.equal(usage.blocked, null);
 	assert.equal(usage.session.used, 20);
 	const pill = turnPillModel(usage);
-	assert.equal(pill?.text, "Kredit 400 giliran");
+	assert.equal(pill?.text, "Kredit AI 400");
 	assert.equal(pill?.tone, "normal");
-	assert.match(turnUsageRow(usage) ?? "", /Kredit: 400 giliran/);
+	assert.match(turnUsageRow(usage) ?? "", /Kredit AI: 400/);
 });
 
 test("turn gate meters free quota first, then spends credits past the 20/session and 60/week caps", () => {
@@ -219,5 +219,5 @@ test("free caps stand alone: credits are the only paid entitlement", () => {
 	assert.equal(usage.session.limit, 20);
 	assert.equal(usage.blocked, null);
 	assert.equal(usage.credit, 5);
-	assert.equal(turnUsageRow(usage), "1/60 giliran AI minggu ini · reset Senin 00:00 WIB · Kredit: 5 giliran");
+	assert.equal(turnUsageRow(usage), "1/60 kredit AI pekan ini · reset Senin 00:00 WIB · Kredit AI: 5");
 });

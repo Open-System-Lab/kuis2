@@ -44,21 +44,21 @@ export const PLANS: readonly PlanDef[] = [
 		priceIdr: 0,
 		priceLabel: "Rp 0",
 		turns: null,
-		tagline: `${TURN_LIMITS.weekly} giliran/minggu · maks ${TURN_LIMITS.perSession} per sesi`,
+		tagline: `${TURN_LIMITS.weekly} kredit/minggu · maks ${TURN_LIMITS.perSession} per sesi`,
 		selfServe: false,
 	},
-	{ id: "paket1", name: "Paket 1", priceIdr: 19_000, priceLabel: "Rp 19.000", turns: 100, tagline: "100 giliran", selfServe: true },
-	{ id: "paket2", name: "Paket 2", priceIdr: 49_000, priceLabel: "Rp 49.000", turns: 300, tagline: "300 giliran", selfServe: true },
-	{ id: "paket3", name: "Paket 3", priceIdr: 99_000, priceLabel: "Rp 99.000", turns: 700, tagline: "700 giliran", selfServe: true },
+	{ id: "paket1", name: "Paket 1", priceIdr: 19_000, priceLabel: "Rp 19.000", turns: 100, tagline: "100 kredit", selfServe: true },
+	{ id: "paket2", name: "Paket 2", priceIdr: 49_000, priceLabel: "Rp 49.000", turns: 300, tagline: "300 kredit", selfServe: true },
+	{ id: "paket3", name: "Paket 3", priceIdr: 99_000, priceLabel: "Rp 99.000", turns: 700, tagline: "700 kredit", selfServe: true },
 ];
 
 /** Marketing copy — t_f27847c4/paket-copy-v2-nosekolah.md §1. */
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
 	note: "Sekali bayar. Kredit tidak hangus.",
-	perTurn: "Makin besar paketnya, makin murah per giliran: Rp 190 → Rp 164 → Rp 141.",
+	perTurn: "Makin besar paketnya, makin murah per kredit: Rp 190 → Rp 164 → Rp 141.",
 	footnote:
-		"Satu giliran = satu balasan AI, termasuk balasan otomatis. Bayar sekali lewat QRIS, tidak diperpanjang otomatis. Kuota gratis mingguan dipakai lebih dulu; kredit dipakai saat kuota gratis habis.",
+		"1 kredit = 1 balasan AI, termasuk balasan otomatis. Bayar sekali lewat QRIS, tidak diperpanjang otomatis. Kuota gratis mingguan dipakai lebih dulu; kredit dipakai saat kuota gratis habis.",
 	cta: "Isi kredit",
 } as const;
 

@@ -14,7 +14,7 @@ describe("TurnCounterPill", () => {
 		assert.match(html, /data-testid="turn-pill"/);
 		assert.match(html, /data-tone="normal"/);
 		assert.match(html, /Sesi 7\/20 · Pekan 23\/60/);
-		assert.match(html, /aria-label="7 dari 20 giliran AI di sesi ini · 23 dari 60 giliran AI pekan ini · reset Senin 00:00 WIB"/);
+		assert.match(html, /aria-label="7 dari 20 kredit AI di sesi ini · 23 dari 60 kredit AI pekan ini · reset Senin 00:00 WIB"/);
 	});
 	it("host amber and red tones from the same usage object", () => {
 		assert.match(renderToStaticMarkup(<TurnCounterPill role="host" usage={buildTurnUsage(48, 7, 0)} />), /data-tone="amber"/);
@@ -23,7 +23,7 @@ describe("TurnCounterPill", () => {
 	});
 	it("host with credit: balance only, no free caps", () => {
 		const html = renderToStaticMarkup(<TurnCounterPill role="host" usage={buildTurnUsage(60, 20, 0)} credit={97} />);
-		assert.match(html, /Kredit 97 giliran/);
+		assert.match(html, /Kredit AI 97/);
 		assert.doesNotMatch(html, /Sesi |Pekan |data-tone="red"|data-tone="amber"/);
 	});
 	it("guest and projector never render it", () => {

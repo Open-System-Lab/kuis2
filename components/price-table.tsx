@@ -73,7 +73,7 @@ export function PriceTable() {
 					<tr className="text-xs text-muted-foreground">
 						<th className="text-left font-normal" />
 						<th className="text-right font-normal">Harga</th>
-						<th className="pl-3 text-right font-normal">Giliran AI</th>
+						<th className="pl-3 text-right font-normal">Kredit AI</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -81,7 +81,7 @@ export function PriceTable() {
 						<tr key={plan.id} className="border-t border-border">
 							<td className="py-2 text-sm font-medium text-foreground">{plan.name}</td>
 							<td className="py-2 text-right text-sm text-muted-foreground">{plan.priceLabel}</td>
-							<td className="py-2 pl-3 text-right text-xs text-muted-foreground">{plan.turns === null ? plan.tagline : `${plan.turns} giliran`}</td>
+							<td className="py-2 pl-3 text-right text-xs text-muted-foreground">{plan.turns === null ? plan.tagline : `${plan.turns} kredit`}</td>
 						</tr>
 					))}
 				</tbody>

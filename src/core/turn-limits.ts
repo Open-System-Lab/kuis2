@@ -73,7 +73,7 @@ export function buildTurnUsage(
 
 /** Landing copy (login/signup) derived from the same config. */
 export const FREE_PLAN_COPY =
-	`Gratis: ${TURN_LIMITS.weekly} giliran AI/minggu · ${TURN_LIMITS.perSession} per sesi. Reset ${TURN_LIMITS.resetLabel}.`;
+	`Gratis: ${TURN_LIMITS.weekly} kredit AI/minggu · ${TURN_LIMITS.perSession} per sesi. Reset ${TURN_LIMITS.resetLabel}.`;
 
 /** Marketing §2 writes the reset as "Senin, 00.00 WIB"; derived from resetLabel. */
 const RESET_COPY = TURN_LIMITS.resetLabel.replace(/^(\S+) (\d{2}):(\d{2})/, "$1, $2.$3");
@@ -84,12 +84,12 @@ export function turnWallCopy(usage: TurnQuota): TurnWallCopy | null {
 	if (!usage.blocked) return null;
 	if (usage.blocked === "week") {
 		return {
-			title: `Kuota minggu ini habis (${usage.weekly.used}/${usage.weekly.limit} giliran AI)`,
+			title: `Kredit minggu ini habis (${usage.weekly.used}/${usage.weekly.limit})`,
 			body: `Kembali ${RESET_COPY} — atau isi kredit untuk lanjut sekarang.`,
 		};
 	}
 	return {
-		title: `Sesi ini sudah ${usage.session.used}/${usage.session.limit} giliran`,
+		title: `Sesi ini sudah ${usage.session.used} kredit`,
 		body: "Mulai sesi baru, atau isi kredit.",
 	};
 }
@@ -98,7 +98,7 @@ export function turnWallCopy(usage: TurnQuota): TurnWallCopy | null {
 export type TurnCredit = number | null | undefined;
 
 export interface TurnPillModel {
-	/** Full label, ≥640 px: 'Sesi 7/20 · Pekan 23/60' (or 'Kredit 97 giliran'). */
+	/** Full label, ≥640 px: 'Sesi 7/20 · Pekan 23/60' (or 'Kredit AI 97'). */
 	text: string;
 	/** Phone label (<640 px) so the pill never wraps next to the room code. */
 	compact: string;
@@ -118,8 +118,8 @@ function positiveCredit(credit: unknown): number {
 export function turnPillModel(usage: TurnQuota, credit: TurnCredit = usage.credit): TurnPillModel | null {
 	const c = positiveCredit(credit);
 	if (c > 0) {
-		const text = `Kredit ${c} giliran`;
-		return { text, compact: `Kredit ${c}`, ariaLabel: text, tone: "normal" };
+		const text = `Kredit AI ${c}`;
+		return { text, compact: `Kredit AI ${c}`, ariaLabel: text, tone: "normal" };
 	}
 	const { session, weekly } = usage;
 	if (weekly.limit === null || session.limit === null) return null;
@@ -127,28 +127,28 @@ export function turnPillModel(usage: TurnQuota, credit: TurnCredit = usage.credi
 	return {
 		text: `Sesi ${session.used}/${session.limit} · Pekan ${weekly.used}/${weekly.limit}`,
 		compact: `${session.used}/${session.limit}·${weekly.used}/${weekly.limit}`,
-		ariaLabel: `${session.used} dari ${session.limit} giliran AI di sesi ini · ${weekly.used} dari ${weekly.limit} giliran AI pekan ini · reset ${TURN_LIMITS.resetLabel}`,
+		ariaLabel: `${session.used} dari ${session.limit} kredit AI di sesi ini · ${weekly.used} dari ${weekly.limit} kredit AI pekan ini · reset ${TURN_LIMITS.resetLabel}`,
 		tone: usage.blocked ? "red" : near ? "amber" : "normal",
 	};
 }
 
-/** Dashboard row per host: '23/60 giliran AI minggu ini · reset Senin 00:00 WIB'
- * plus ' · Kredit: N giliran' when a positive balance is present. */
+/** Dashboard row per host: '23/60 kredit AI pekan ini · reset Senin 00.00 WIB'
+ * plus ' · Kredit AI: N' when a positive balance is present. */
 export function turnUsageRow(usage: TurnQuota, credit: TurnCredit = usage.credit): string | null {
 	const c = positiveCredit(credit);
 	const parts: string[] = [];
 	if (usage.weekly.limit !== null) {
-		parts.push(`${usage.weekly.used}/${usage.weekly.limit} giliran AI minggu ini · reset ${TURN_LIMITS.resetLabel}`);
+		parts.push(`${usage.weekly.used}/${usage.weekly.limit} kredit AI pekan ini · reset ${TURN_LIMITS.resetLabel}`);
 	}
-	if (c > 0) parts.push(`Kredit: ${c} giliran`);
+	if (c > 0) parts.push(`Kredit AI: ${c}`);
 	return parts.length ? parts.join(" · ") : null;
 }
 
 /** Machine-readable refusal message for the 402 turn_limit envelope. */
 export function turnLimitError(usage: TurnQuota): string {
 	return usage.blocked === "week"
-		? `Kuota minggu ini habis (${usage.weekly.used}/${usage.weekly.limit} giliran AI). Kembali ${RESET_COPY} — atau isi kredit untuk lanjut sekarang.`
-		: `Sesi ini sudah ${usage.session.used}/${usage.session.limit} giliran. Mulai sesi baru, atau isi kredit.`;
+		? `Kredit minggu ini habis (${usage.weekly.used}/${usage.weekly.limit}). Kembali ${RESET_COPY} — atau isi kredit untuk lanjut sekarang.`
+		: `Sesi ini sudah ${usage.session.used} kredit. Mulai sesi baru, atau isi kredit.`;
 }
 
 /** ONE turn = ONE user-visible assistant reply: any persisted assistant

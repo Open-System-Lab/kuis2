@@ -107,7 +107,7 @@ export function BillingSelesai({ number }: { number: string }) {
 				{state === "idle" && <p className="text-sm text-muted-foreground">Memeriksa status pembayaran…</p>}
 				{state === "paid" && (
 					<>
-						<p className="text-sm">Pembayaran berhasil. Kredit {invoice?.turns ?? 0} giliran sudah masuk ke akun Anda.</p>
+						<p className="text-sm">Pembayaran berhasil. Kredit AI {invoice?.turns ?? 0} sudah masuk ke akun Anda.</p>
 						<Link href="/" className="text-sm underline underline-offset-2">Mulai sesi</Link>
 					</>
 				)}

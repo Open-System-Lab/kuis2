@@ -88,7 +88,7 @@ test("price table: prepaid packs match marketing copy (Gratis, Paket 1/2/3)", ()
 	assert.equal(byId.free!.priceIdr, 0);
 	assert.equal(byId.free!.turns, null);
 	assert.equal(byId.free!.selfServe, false);
-	assert.equal(byId.free!.tagline, "60 giliran/minggu · maks 20 per sesi");
+	assert.equal(byId.free!.tagline, "60 kredit/minggu · maks 20 per sesi");
 	assert.equal(byId.paket1!.priceIdr, 19000);
 	assert.equal(byId.paket1!.turns, 100);
 	assert.equal(byId.paket2!.priceIdr, 49000);
@@ -264,7 +264,7 @@ test("free caps block at 60/wk and 20/session with clear error; credits unblock 
 	for (let i = 0; i < 20; i++) recordTurn(hostId, "chat_acc_1", NOW + i);
 	const sess = turnUsageFor(hostId, "chat_acc_1", NOW + 100);
 	assert.equal(sess.blocked, "session");
-	assert.match(turnLimitError(sess), /20\/20/);
+	assert.match(turnLimitError(sess), /Sesi ini sudah 20 kredit/);
 	assert.match(turnLimitError(sess), /isi kredit/i);
 	// Spread to 60 in the week across sessions → weekly gate with a clear message.
 	for (let i = 0; i < 40; i++) recordTurn(hostId, "chat_acc_2", NOW + 1000 + i);
@@ -274,10 +274,10 @@ test("free caps block at 60/wk and 20/session with clear error; credits unblock 
 	assert.match(turnLimitError(week), /60\/60/);
 	// Wall copy matches marketing §2.
 	const wall = turnWallCopy(week)!;
-	assert.match(wall.title, /Kuota minggu ini habis \(60\/60 giliran AI\)/);
+	assert.match(wall.title, /Kredit minggu ini habis \(60\/60\)/);
 	assert.match(wall.body, /Kembali Senin, 00\.00 WIB — atau isi kredit untuk lanjut sekarang\./);
 	const sessWall = turnWallCopy(buildTurnUsage(0, 20, NOW))!;
-	assert.match(sessWall.title, /Sesi ini sudah 20\/20 giliran/);
+	assert.match(sessWall.title, /Sesi ini sudah 20 kredit/);
 	assert.match(sessWall.body, /Mulai sesi baru, atau isi kredit\./);
 
 	// Buying credits (webhook grant) takes effect on the very next request — no cache.
@@ -332,4 +332,17 @@ test("return URL is the DB-backed return route; status fields; expired invoice r
 	assert.equal(mock.calls.length, 2);
 	assert.equal(invoiceByNumber(first.number)!.status, "expired");
 	assert.equal(invoiceState(first.number)!.status, "expired");
+});
+
+test("payer return redirects to the public origin, not the loopback request origin", async () => {
+	const prev = process.env.KUIS2_PUBLIC_URL;
+	process.env.KUIS2_PUBLIC_URL = "https://openmastery.app";
+	try {
+		const { GET } = await import("../app/api/billing/doku/return/route.ts");
+		const res = await GET(new Request("http://localhost:3005/api/billing/doku/return?number=OM-X"));
+		assert.equal(res.status, 302);
+		assert.equal(res.headers.get("location"), "https://openmastery.app/billing/selesai");
+	} finally {
+		if (prev === undefined) delete process.env.KUIS2_PUBLIC_URL; else process.env.KUIS2_PUBLIC_URL = prev;
+	}
 });
