@@ -1,6 +1,6 @@
 # OpenMastery deploy — systemd + nginx (no docker on the VPS)
 
-Host: 2 GB Ubuntu 24.04 VPS (`46.8.226.197`). Node 22 x64 runs the Next
+Host: 2 GB Ubuntu 24.04 VPS (`46.8.226.197`). Node 26.15.1 x64 runs the Next
 standalone bundle built by `.github/workflows/standalone.yml`; nginx keeps
 `127.0.0.1:3007` for the cloudflared tunnel (`/ws` → 3006, rest → 3005).
 
@@ -19,7 +19,7 @@ nginx: copy `nginx-kuis2.conf` → `/etc/nginx/sites-available/openmastery.conf`
 
 ## Node pin
 
-GHA builds on `ubuntu-24.04` with Node 22 x64 — same distro/glibc/arch as the
+GHA builds on `ubuntu-24.04` with Node 26.15.1 x64 — same distro/glibc/arch as the
 VPS, so `npm ci` installs the linux-x64 native packages (`@napi-rs/canvas`,
 `@resvg/resvg-js`, `sherpa-onnx-*`). The app stores SQLite via the built-in
 `node:sqlite` (there is no `better-sqlite3` dependency); the workflow gates

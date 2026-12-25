@@ -7,7 +7,7 @@ import { after, beforeEach, test, mock } from "node:test";
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-custom-boundaries-"));
 const originalEnv = process.env;
 const originalFetch = globalThis.fetch;
-process.env = { ...(originalEnv.NODE_TEST_CONTEXT ? { NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT } : {}), ...(originalEnv.NODE_OPTIONS ? { NODE_OPTIONS: originalEnv.NODE_OPTIONS } : {}), NODE_ENV: "test", HOME: scratch, LH_DATA_DIR: scratch, LH_AUTH_FILE: path.join(scratch, "auth.json"), LH_IGNORE_ENV_KEYS: "1" };
+process.env = { ...(originalEnv.NODE_TEST_CONTEXT ? { NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT } : {}), ...(originalEnv.NODE_OPTIONS ? { NODE_OPTIONS: originalEnv.NODE_OPTIONS } : {}), ...(originalEnv.KUIS2_TEST_HOST ? { KUIS2_TEST_HOST: originalEnv.KUIS2_TEST_HOST } : {}), NODE_ENV: "test", HOME: scratch, LH_DATA_DIR: scratch, LH_AUTH_FILE: path.join(scratch, "auth.json"), LH_IGNORE_ENV_KEYS: "1" };
 const route = await import("../app/api/custom-provider/route.ts");
 const keys = await import("../src/server/keys.ts");
 const { authEnvRecord } = await import("../src/core/auth-env.ts");

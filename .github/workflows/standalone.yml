@@ -21,9 +21,9 @@ concurrency:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
-  # VPS runtime pin: Node 22.24.0 x64 glibc (Ubuntu 24.04 = this runner;
-  # /opt/node/v22.24.0 on the VPS).
-  NODE_VERSION: "22.24.0"
+  # VPS runtime pin: Node 26.15.1 x64 glibc (Ubuntu 24.04 = this runner;
+  # /opt/node/node-v26.15.1-linux-x64 on the VPS).
+  NODE_VERSION: "26.15.1"
 
 jobs:
   standalone:
