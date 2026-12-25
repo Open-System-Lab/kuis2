@@ -12,6 +12,7 @@ import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ModeSwitch, storeSessionMode, type SessionMode } from "@/components/mode-switch";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
 import { StatsBar } from "@/components/stats-bar";
@@ -80,6 +81,7 @@ export function DraftShell({
 	onSend,
 	startError = false,
 	setupCta,
+	modeSwitch,
 	mode = "teach",
 	picks = [],
 	onOpenPicker,
@@ -95,6 +97,8 @@ export function DraftShell({
 	 *  created session carries kind:"practice" and the copy changes
 	 *  (the practice agent opens; no probing). */
 	mode?: "teach" | "practice";
+	/** Belajar mandiri | Ruang kelas live switch rendered above the composer. */
+	modeSwitch?: ReactNode;
 	/** The first-run CTA (fix wave chunk B): the same "Set up your models"
 	 *  affordance home carries, rendered above the draft shell — passed by
 	 *  NewSession, which owns the configured state and the SetupDialog. */
@@ -193,6 +197,8 @@ export function DraftShell({
 						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
 						<div className="bg-background pb-[max(1rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 							<div className={DOCK}>
+								{/* Mode switch: Belajar mandiri (practice) | Ruang kelas live (teach). */}
+								{modeSwitch && <div className="mb-2 flex justify-center">{modeSwitch}</div>}
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
 										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
@@ -245,8 +251,13 @@ export function DraftShell({
 	);
 }
 
-export function NewSession({ initialConfigured, mode = "teach" }: { initialConfigured: boolean; mode?: "teach" | "practice" }) {
+export function NewSession({ initialConfigured, mode: initialMode = "teach" }: { initialConfigured: boolean; mode?: "teach" | "practice" }) {
 	const router = useRouter();
+	const [mode, setMode] = useState<SessionMode>(initialMode);
+	const changeMode = (next: SessionMode) => {
+		setMode(next);
+		storeSessionMode(next);
+	};
 	const isAdmin = useIsAdmin();
 	const [text, setText] = useState("");
 	/* The draft MIRROR ("nothing gets lost" round, 2026-10-01): the shell's
@@ -344,6 +355,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
+				modeSwitch={<ModeSwitch mode={mode} onChange={changeMode} />}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}

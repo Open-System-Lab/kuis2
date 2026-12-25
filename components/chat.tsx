@@ -95,6 +95,7 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
+import { ModeSwitch, storeSessionMode, type SessionMode } from "@/components/mode-switch";
 import { PracticeDock } from "@/components/practice-dock";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
 import { practiceProblemForCall } from "@/src/core";
@@ -1866,6 +1867,18 @@ export function Chat({
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
 					<RoomPanel chatId={chatId} />
+					{roomRole === "host" && (
+						<ModeSwitch
+							mode={kind === "practice" ? "practice" : "teach"}
+							testId="chat-mode-switch"
+							className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/80 bg-card/95 p-0.5"
+							onChange={(next: SessionMode) => {
+								storeSessionMode(next);
+								// A chat's kind is fixed once created; switching mode starts a fresh draft.
+								router.push(next === "practice" ? "/chat/new?mode=practice" : "/chat/new");
+							}}
+						/>
+					)}
 					<TurnCounterPill role={roomRole} usage={turnUsage} credit={turnCredit} />
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
 				</TopBar>
