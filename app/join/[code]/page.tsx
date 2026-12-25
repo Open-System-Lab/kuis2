@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { GuestRoom } from "@/components/guest-room";
-import { getRoomByCode, joinUrlFor, readChatRecord } from "@/src/server/rooms";
+import { getRoomByCode, joinUrlFor, readChatRecord } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PlanDef } from "@/src/core/plans";
+import type { PlanDef } from "@/src/core";
 
 interface PricePayload {
 	checkoutReady?: boolean;

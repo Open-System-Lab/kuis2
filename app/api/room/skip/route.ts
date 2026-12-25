@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { hostRequired, requestHostId as requestHost } from "@/src/server/host-access";
-import { getRoomByCode, hostState, skipRoomQuestion } from "@/src/server/rooms";
+import { hostRequired, requestHostId as requestHost } from "@/src/server";
+import { getRoomByCode, hostState, skipRoomQuestion } from "@/src/server";
 
 export async function POST(req: Request) {
 	const hostId = requestHost(req);

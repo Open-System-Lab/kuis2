@@ -1,5 +1,5 @@
-import { requestHostId } from "@/src/server/host-access";
-import { invoiceState, startCheckout } from "@/src/server/billing";
+import { requestHostId } from "@/src/server";
+import { invoiceState, startCheckout } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

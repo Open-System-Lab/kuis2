@@ -1,5 +1,5 @@
-import { requestHostId } from "@/src/server/host-access";
-import { isAdminHost, adminMetrics } from "@/src/server/admin";
+import { requestHostId } from "@/src/server";
+import { isAdminHost, adminMetrics } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

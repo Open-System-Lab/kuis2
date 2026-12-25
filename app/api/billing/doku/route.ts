@@ -1,4 +1,4 @@
-import { handleDokuNotification } from "@/src/server/billing";
+import { handleDokuNotification } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

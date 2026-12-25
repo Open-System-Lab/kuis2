@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { publicOrigin, sanitizeNext } from "@/src/server/google-oauth";
+import { publicOrigin, sanitizeNext } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

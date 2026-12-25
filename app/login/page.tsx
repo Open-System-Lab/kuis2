@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LegalFooter } from "@/components/legal-footer";
 import { PriceTable } from "@/components/price-table";
 import { GoogleSignInButton } from "@/components/google-signin-button";
-import { FREE_PLAN_COPY } from "@/src/core/turn-limits";
+import { FREE_PLAN_COPY } from "@/src/core";
 
 export default function LoginPage() {
 	const [error, setError] = useState("");

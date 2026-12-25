@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { submitAnswer } from "@/src/server/rooms";
+import { submitAnswer } from "@/src/server";
 
 export async function POST(req: Request) {
 	const body = (await req.json().catch(() => ({}))) as {

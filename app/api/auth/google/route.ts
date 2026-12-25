@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requestHostId } from "@/src/server";
 import {
 	googleConfig, googleRedirectUri, newOAuthState, publicOrigin, sealOAuthState, sanitizeNext, OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_S,
-} from "@/src/server/google-oauth";
+} from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

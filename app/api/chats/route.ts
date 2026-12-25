@@ -1,5 +1,5 @@
 import { chainsForSelection, formatChainLine, newGraphContextMessage, type GraphContextPick } from "@/src/core";
-import { createRoom, roomQuotaExceeded } from "@/src/server/rooms";
+import { createRoom, roomQuotaExceeded } from "@/src/server";
 import { compactionInFlight, createChat, hostOwnsChat, hostRequired, isTurnRunning, listChats, readSettingsRecord, requestHostId, setChatOwner, stores, titleFromPrompt } from "@/src/server";
 import type { ChatListItem } from "@/src/core";
 

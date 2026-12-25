@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { hostRequired, requestHostId } from "@/src/server/host-access";
-import { getRoomByChat, getRoomByCode, hostState, joinUrlFor } from "@/src/server/rooms";
+import { hostRequired, requestHostId } from "@/src/server";
+import { getRoomByChat, getRoomByCode, hostState, joinUrlFor } from "@/src/server";
 
 export async function GET(req: Request) {
 	const hostId = requestHostId(req);

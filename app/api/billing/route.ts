@@ -1,6 +1,6 @@
-import { requestHostId } from "@/src/server/host-access";
-import { billingStatus, dokuConfig, dokuReady, invoiceState } from "@/src/server/billing";
-import { publicPlans, publicPriceCopy } from "@/src/core/plans";
+import { requestHostId } from "@/src/server";
+import { billingStatus, dokuConfig, dokuReady, invoiceState } from "@/src/server";
+import { publicPlans, publicPriceCopy } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 

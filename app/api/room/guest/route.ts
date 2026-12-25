@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { guestState } from "@/src/server/rooms";
+import { guestState } from "@/src/server";
 
 export async function GET(req: Request) {
 	const url = new URL(req.url);

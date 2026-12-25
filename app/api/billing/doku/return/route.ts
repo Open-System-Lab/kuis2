@@ -1,4 +1,4 @@
-import { invoiceState } from "@/src/server/billing";
+import { invoiceState } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

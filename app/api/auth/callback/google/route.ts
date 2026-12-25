@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { loginCookie } from "@/src/server/room-auth";
+import { loginCookie } from "@/src/server";
 import {
 	googleConfig, googleRedirectUri, openOAuthState, parseGoogleIdToken, publicOrigin, OAUTH_STATE_COOKIE,
-} from "@/src/server/google-oauth";
+} from "@/src/server";
 import { resolveGoogleHost, hostSessionVersion } from "@/src/server";
 
 export const dynamic = "force-dynamic";
