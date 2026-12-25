@@ -22,6 +22,8 @@ import { SessionStarter } from "@/components/start-session";
 import { useIsAdmin } from "@/components/admin-context";
 import type { TurnUsage } from "@/src/core";
 
+const MODE_KEY = "kuis2.mode";
+
 /**
  * Home — the knowledge graph is the main view, full-bleed edge to edge
  * (owner, graph-view round 1): the canvas owns the whole column, running
@@ -103,7 +105,20 @@ export function Home({
 	 *  may carry proposition picks from the chain table (the chip above
 	 *  the composer opens the picker; the picks seed the opening prompt).
 	 *  Not enforcing any input format — the picks are a convenience. */
-	const [mode, setMode] = useState<"teach" | "practice">("teach");
+	const [mode, setModeState] = useState<"teach" | "practice">("teach");
+	// Mode persists for the browser session (sessionStorage), so a reload
+	// or return to home keeps the chosen mode; read after mount to avoid
+	// an SSR hydration mismatch.
+	useEffect(() => {
+		try {
+			const stored = window.sessionStorage.getItem(MODE_KEY);
+			if (stored === "practice" || stored === "teach") setModeState(stored);
+		} catch {}
+	}, []);
+	const setMode = (next: "teach" | "practice") => {
+		setModeState(next);
+		try { window.sessionStorage.setItem(MODE_KEY, next); } catch {}
+	};
 	const [practiceProps, setPracticeProps] = useState<{ id: string; name: string; statement: string }[]>([]);
 	const [chainSelectOpen, setChainSelectOpen] = useState(false);
 	// The chain table is CONTROLLED off this id set (the lifted pick).
