@@ -13,6 +13,8 @@ import { jobStore } from "../store/jobs.ts";
 import { settingsStore } from "../store/settings.ts";
 import { themeStore } from "../store/themes.ts";
 import { resolveSettings, type EffectiveSettings } from "../core/settings-resolution.ts";
+import type { UserSettings } from "../core/settings.ts";
+import { readHostSettings } from "./host-settings.ts";
 import { syncCustomProvider } from "./custom-provider.ts";
 import { configureWorkerRequestAdmission } from "../agent/worker-request-admission.ts";
 /** The wired adapters. Satisfies core/graph.ts's GraphDeps structurally. */
@@ -35,8 +37,11 @@ export type Stores = typeof stores;
  * fresh on every call — the record is a small file and turns are rare, so
  * no caching layer (stale toggles after a settings PUT would be worse).
  */
-export function effectiveSettings(): EffectiveSettings {
-	return resolveSettings(settingsStore.readSettings());
+export function effectiveSettings(hostId?: string | null): EffectiveSettings {
+	const base = settingsStore.readSettings();
+	const overlay = hostId ? readHostSettings(hostId) : {};
+	const record = base || Object.keys(overlay).length ? { ...(base ?? { version: 1 as const }), ...overlay } as UserSettings : base;
+	return resolveSettings(record);
 }
 
 // Runtime policy is supplied at the composition root, never imported by agents.

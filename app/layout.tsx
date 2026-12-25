@@ -10,7 +10,8 @@ import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import PwaRegister from "@/components/pwa-register";
 import { PluginsProvider } from "@/components/plugins";
-import { readThemeBoot } from "@/src/server";
+import { headers } from "next/headers";
+import { readThemeBoot, hostIdFromCookieHeader } from "@/src/server";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
@@ -47,7 +48,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	// record and the theme files are per-machine disk state — without it a
 	// prerendered route (settings) would bake the BUILD machine's record.
 	await connection();
-	const { appearance, theme, vars } = readThemeBoot();
+	const hostId = hostIdFromCookieHeader((await headers()).get("cookie"));
+	const { appearance, theme, vars } = readThemeBoot(hostId);
 	return (
 		<html
 			lang="en"
