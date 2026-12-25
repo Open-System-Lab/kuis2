@@ -43,7 +43,7 @@ export function CheckoutButton({ plan, label = "Isi kredit", className }: { plan
 				}}
 				className={className ?? "min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50"}
 			>
-				{busy ? "Membuka QRIS…" : label}
+				{busy ? "Membuka halaman pembayaran…" : label}
 			</button>
 			{error && <span className="text-xs text-error" role="alert">{error}</span>}
 		</span>
