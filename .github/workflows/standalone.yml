@@ -45,6 +45,8 @@ jobs:
       - run: npm run plugins:setup
       - run: npm run typecheck
       - run: npm test
+      - name: Clear test-created runtime dirs before build
+        run: rm -rf data .env .env.* auth.json
       - name: Next build (standalone)
         run: npm run build
       - name: Curate standalone (static, public, plugin payload, safety refusals)
