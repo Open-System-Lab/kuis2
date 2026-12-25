@@ -13,6 +13,7 @@
  *
  * Env: DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production,
  *      DOKU_NOTIFY_TARGET (default /api/billing/doku),
+ *      DOKU_NOTIFY_URL (override_notification_url, default <KUIS2_PUBLIC_URL>/api/billing/doku),
  *      DOKU_PAYMENT_TARGET (default /checkout/v1/payment).
  */
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -49,7 +50,10 @@ export function returnUrlFor(invoiceNumber: string, base = process.env.KUIS2_PUB
 /** Per-order DOKU notification override: Pitura's channel notification path is
  * /api/billing/doku, and DOKU only accepts an override URL with the same path,
  * so the host in this URL is what changes. */
-export function overrideNotificationUrl(base = process.env.KUIS2_PUBLIC_URL || "https://kuis2.fitrafep.com"): string {
+export function overrideNotificationUrl(env: Record<string, string | undefined> = process.env): string {
+	const explicit = envTrim(env, "DOKU_NOTIFY_URL");
+	if (explicit) return explicit;
+	const base = envTrim(env, "KUIS2_PUBLIC_URL") || "https://openmastery.app";
 	return `${base.replace(/\/$/, "")}/api/billing/doku`;
 }
 

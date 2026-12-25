@@ -24,6 +24,7 @@ const {
 	billingStatus,
 	invoiceState,
 	returnUrlFor,
+	overrideNotificationUrl,
 } = await import("../src/server/billing.ts");
 const { PLANS, PRICE_TABLE_COPY, packDef, publicPlans, publicPriceCopy } = await import("../src/core/plans.ts");
 const { turnLimitError, turnWallCopy, buildTurnUsage } = await import("../src/core/turn-limits.ts");
@@ -119,6 +120,10 @@ test("notification path and payer return are public; default notify target is th
 	assert.equal(isPublicPath("/api/billing/doku"), true);
 	assert.equal(isPublicPath("/api/billing/doku/return"), true);
 	assert.equal(isPublicPath("/api/billing/doku/notify"), false);
+	// Override URL: env DOKU_NOTIFY_URL wins; else <KUIS2_PUBLIC_URL>/api/billing/doku, default openmastery.app.
+	assert.equal(overrideNotificationUrl({}), "https://openmastery.app/api/billing/doku");
+	assert.equal(overrideNotificationUrl({ KUIS2_PUBLIC_URL: "https://example.test/" }), "https://example.test/api/billing/doku");
+	assert.equal(overrideNotificationUrl({ DOKU_NOTIFY_URL: "https://x.test/api/billing/doku", KUIS2_PUBLIC_URL: "https://example.test" }), "https://x.test/api/billing/doku");
 });
 
 test("checkout mints once, webhook grants pack turns once, duplicate/replay is a no-op", async () => {
@@ -144,7 +149,7 @@ test("checkout mints once, webhook grants pack turns once, duplicate/replay is a
 	assert.match(call.body, /"invoice_number":"OM-/);
 	assert.match(call.body, /"callback_url_result":"https:\/\/kuis2\.fitrafep\.com\/api\/billing\/doku\/return\?number=OM-/);
 	// DOKU only accepts a notification override with the configured path (/api/billing/doku); the host changes.
-	assert.match(call.body, /"additional_info":\{"override_notification_url":"https:\/\/kuis2\.fitrafep\.com\/api\/billing\/doku"\}/);
+	assert.match(call.body, /"additional_info":\{"override_notification_url":"https:\/\/openmastery\.app\/api\/billing\/doku"\}/);
 
 	// Idempotent: a second click returns the same link without a new mint.
 	const again = await startCheckout(hostId, "paket1", CFG, NOW, mock.impl);
