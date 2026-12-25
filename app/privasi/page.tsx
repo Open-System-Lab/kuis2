@@ -8,7 +8,7 @@ export default function PrivasiPage() {
 		<main className="mx-auto min-h-dvh max-w-2xl bg-background px-6 py-10 text-foreground">
 			<article className="space-y-3 text-sm leading-relaxed">
 				<h1 className="font-title text-3xl tracking-tight">Privasi</h1>
-				<p className="text-muted-foreground">Terakhir diperbarui: 24 Desember 2026</p>
+				<p className="text-muted-foreground">Terakhir diperbarui: 25 Desember 2026</p>
 
 				<p>
 					<strong>Pengelola data.</strong> OpenMastery dikelola secara mandiri di Indonesia. Untuk semua
@@ -24,6 +24,10 @@ export default function PrivasiPage() {
 					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan yang diketik siswa.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
+				<p>
+					<strong>Lokasi penyimpanan.</strong> Data akun guru, riwayat pelajaran, dan data ruang siswa disimpan di
+					server OpenMastery yang berlokasi di Hong Kong.
+				</p>
 				<p>
 					<strong>Masuk dengan Google.</strong> Akun guru dibuat dengan akun Google. Jika Anda masuk dengan Google,
 					Google mengirimkan nama dan alamat email Anda kepada kami untuk membuat akun. Pemrosesan oleh Google tunduk
