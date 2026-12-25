@@ -116,7 +116,7 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 	};
 }
 
-test("desktop drop inserts quoted paths at the focused editor caret instead of the dictation claimant", async () => {
+test("desktop drop inserts quoted paths at the focused editor caret instead of the dictation claimant", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture();
 	f.focusEditor(4);
 	const paths = ["/actual/course notes.pdf", "C:\\course\\chapter`one.pdf", "\\\\host\\share\\図.png"];
@@ -132,7 +132,7 @@ test("desktop drop inserts quoted paths at the focused editor caret instead of t
 	f.assertPathOnly();
 });
 
-test("a successful drop clears an earlier failure without replacing it with a confirmation bubble", async () => {
+test("a successful drop clears an earlier failure without replacing it with a confirmation bubble", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture();
 	await f.event("drop", f.transfer([f.file("virtual.pdf")]));
 	assert.match(f.status, /No local file paths were available/);
@@ -142,7 +142,7 @@ test("a successful drop clears an earlier failure without replacing it with a co
 	f.assertPathOnly();
 });
 
-test("unfocused drop uses the dictation target registry, not the last focused editor", async () => {
+test("unfocused drop uses the dictation target registry, not the last focused editor", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture();
 	f.focusEditor(4);
 	f.doc.querySelector<HTMLElement>('[data-testid="elsewhere"]')!.focus();
@@ -153,7 +153,7 @@ test("unfocused drop uses the dictation target registry, not the last focused ed
 	f.assertPathOnly();
 });
 
-test("browser drop prevents navigation, explains desktop-only local paths and never infers File.name", async () => {
+test("browser drop prevents navigation, explains desktop-only local paths and never infers File.name", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ desktop: false });
 	const transfer = f.transfer([f.file("/not/a/backing/path.pdf")]);
 	const enter = await f.event("dragenter", transfer);
@@ -173,7 +173,7 @@ test("browser drop prevents navigation, explains desktop-only local paths and ne
 	f.assertPathOnly();
 });
 
-test("mixed files and directories retain one original path each in drop order; invalid paths are skipped", async () => {
+test("mixed files and directories retain one original path each in drop order; invalid paths are skipped", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture();
 	const files = [
 		f.file("virtual.pdf"), f.file("bad.pdf", "relative.pdf"), f.file("broken.pdf", new Error("not backed")),
@@ -187,7 +187,7 @@ test("mixed files and directories retain one original path each in drop order; i
 	f.assertPathOnly();
 });
 
-test("an empty folder attaches once with durable directory syntax, without enumerating descendants", async () => {
+test("an empty folder attaches once with durable directory syntax, without enumerating descendants", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture();
 	f.focusEditor(4);
 	const folder = f.file("empty folder", "/course/empty folder");
@@ -200,7 +200,7 @@ test("an empty folder attaches once with durable directory syntax, without enume
 	f.assertPathOnly();
 });
 
-test("only known directories gain markers: extensionless files and unavailable metadata are never guessed", async () => {
+test("only known directories gain markers: extensionless files and unavailable metadata are never guessed", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture();
 	const files = [f.file("README", "/course/README"), f.file("folder.pdf", "/course/folder.pdf"), f.file("unknown", "/course/unknown")];
 	const transfer = f.transfer(files, [1]);
@@ -210,7 +210,7 @@ test("only known directories gain markers: extensionless files and unavailable m
 	f.assertPathOnly();
 });
 
-test("a drop with no backing paths or no destination has a truthful notice and stages nothing", async () => {
+test("a drop with no backing paths or no destination has a truthful notice and stages nothing", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ claimed: false });
 	const missing = await f.event("drop", f.transfer([f.file("virtual.pdf")]));
 	assert.equal(missing.defaultPrevented, true);
@@ -220,6 +220,19 @@ test("a drop with no backing paths or no destination has a truthful notice and s
 	assert.deepEqual(f.appends, []);
 	assert.equal(f.value, "readthis");
 	f.assertPathOnly();
+});
+
+test("file drops stage nothing and show no overlay when attach is disabled", async () => {
+	const f = await fixture();
+	const dropped = f.file("notes.pdf", "/notes/notes.pdf");
+	const event = await f.event("drop", f.transfer([dropped]));
+	assert.equal(event.defaultPrevented, true);
+	assert.equal(f.doc.querySelector('[data-testid="file-path-drop-indicator"]'), null);
+	assert.deepEqual(f.appends, []);
+	assert.equal(f.value, "readthis");
+	assert.equal(f.status, "");
+	f.assertPathOnly();
+	assert.deepEqual(f.resolved, []);
 });
 
 test("non-file drags stay native; sidebar file drops prevent navigation without attaching", async () => {
@@ -236,7 +249,7 @@ test("non-file drags stay native; sidebar file drops prevent navigation without 
 	f.assertPathOnly();
 });
 
-test("nested enter/leave depth keeps the drop overlay until the zone is left; notice is dismissible", async () => {
+test("nested enter/leave depth keeps the drop overlay until the zone is left; notice is dismissible", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ desktop: false });
 	const transfer = f.transfer([f.file("notes.pdf")]);
 	await f.event("dragenter", transfer);

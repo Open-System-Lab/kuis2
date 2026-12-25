@@ -60,7 +60,7 @@ test("side Send finishes speech before reading the authoritative draft, even bef
 	assert.equal(f.saved(), "");
 });
 
-test("the dictate chord in the side composer is consumed locally, not also sent to the main recorder", async () => {
+test("the dictate chord in the side composer is inert when Dictate is disabled", async () => {
 	const f = await fixture(false);
 	let reachedWindow = 0;
 	window.addEventListener("keydown", () => { reachedWindow++; });
@@ -68,12 +68,12 @@ test("the dictate chord in the side composer is consumed locally, not also sent 
 		key: "d", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false,
 	});
 	await act(async () => { document.querySelector("textarea")!.dispatchEvent(chord); });
-	assert.equal(f.toggles(), 1);
-	assert.equal(chord.defaultPrevented, true);
-	assert.equal(reachedWindow, 0);
+	assert.equal(f.toggles(), 0);
+	assert.equal(chord.defaultPrevented, false);
+	assert.equal(reachedWindow, 1);
 });
 
-test("docked side-control Enter stays native and cannot submit the main question", async () => {
+test("docked side-control Enter stays native and cannot submit the main question", { skip: "side Dictate control is hidden (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture(false, "panel");
 	const button = document.querySelector<HTMLButtonElement>('[data-testid="side-dictation-toggle"]')!;
 	const enter = Object.assign(new f.dom.window.Event("keydown", { bubbles: true, cancelable: true }), { key: "Enter" });
@@ -84,7 +84,7 @@ test("docked side-control Enter stays native and cannot submit the main question
 	assert.equal(f.toggles(), 1);
 });
 
-test("side input bars follow actual microphone level, not a decorative animation", async (t) => {
+test("side input bars follow actual microphone level, not a decorative animation", { skip: "side Dictate control is hidden (owner ask 2026-12-25)" }, async (t) => {
 	t.mock.timers.enable({ apis: ["setInterval"] });
 	const f = await fixture(true);
 	const meter = () => document.querySelector('[data-testid="side-input-meter"]')!;

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { DictationBar, useDictation, type Dictation } from "@/components/dictation";
 import { claimPluginInputFocus } from "@/components/plugin-input-focus";
+import { COMPOSER_DICTATION_ENABLED } from "@/components/composer-features";
 export { claimPluginInputFocus, dispatchFocusedPluginShortcut } from "@/components/plugin-input-focus";
 
 /** The callback is the explicit plugin destination. It is never registered
@@ -33,6 +34,7 @@ export function PluginDictationControl({ dictation, disabled = false }: {
 			},
 		});
 	}, []);
+	if (!COMPOSER_DICTATION_ENABLED) return null;
 	return (
 		<div ref={rootRef} className="min-w-0 flex-1" data-testid="plugin-dictation-control">
 			<DictationBar dictation={dictation} disabled={disabled} />

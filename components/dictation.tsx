@@ -8,6 +8,7 @@ import { DICTATION_SAMPLE_RATE } from "@/src/core";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { setDictationActive } from "@/components/dictation-state";
 import { dispatchFocusedPluginShortcut } from "@/components/plugin-input-focus";
+import { COMPOSER_DICTATION_ENABLED } from "@/components/composer-features";
 import { DICTATION_KEYLESS, DictationSetupError, DictationTransportError, startDictationSession, warmDeepgram, type DictationSession } from "@/components/dictation-engines";
 export { isDictationActive } from "@/components/dictation-state";
 export { DICTATION_KEYLESS, WARM_TOKEN_TTL_MS, createWarmMinter, type WarmMinter } from "@/components/dictation-engines";
@@ -167,7 +168,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const selectedRef = useRef(selectedEngine);
 	selectedRef.current = selectedEngine;
 	// Warm only the selected streaming engine, not every mounted input.
-	useEffect(() => { if (selectedEngine === "deepgram") warmDeepgram(); }, [selectedEngine]);
+	useEffect(() => { if (COMPOSER_DICTATION_ENABLED && selectedEngine === "deepgram") warmDeepgram(); }, [selectedEngine]);
 	useEffect(() => { if (phaseRef.current === "idle") { setError(null); setSetupRow(null); } }, [selectedEngine]);
 
 	const stopMic = useCallback(() => {
@@ -330,7 +331,11 @@ export function useDictation({ append, destination = "primary", disabled = false
 }
 
 /** The meter is the only live recording feedback. */
-export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
+export function DictationBar(props: { dictation: Dictation; disabled?: boolean }) {
+	return COMPOSER_DICTATION_ENABLED ? <DictationBarInner {...props} /> : null;
+}
+
+function DictationBarInner({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
 	const { phase, error, levelRef, toggle, active, clearError, blocked, setupRow } = dictation;
 	const { open: openSettings } = useSettingsDialog();
 	const row = setupRow ?? (error === DICTATION_KEYLESS ? "dictation" : null);

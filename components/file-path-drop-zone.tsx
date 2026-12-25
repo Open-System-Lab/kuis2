@@ -5,6 +5,7 @@ import { FileSymlinkIcon, XIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@/src/core";
 import { appendToPrimaryInput } from "@/components/dictation";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
+import { COMPOSER_ATTACH_ENABLED } from "@/components/composer-features";
 
 export const BROWSER_NOTICE = "Local file paths can only be attached in the desktop app. You can paste a full path instead.";
 
@@ -47,6 +48,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 			onDragEnter={(event) => {
 				if (!hasFiles(event)) return;
 				event.preventDefault();
+				if (!COMPOSER_ATTACH_ENABLED) return;
 				depth.current++;
 				setDragging(true);
 				setNotice("");
@@ -54,7 +56,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 			onDragOver={(event) => {
 				if (!hasFiles(event)) return;
 				event.preventDefault();
-				event.dataTransfer.dropEffect = "copy";
+				event.dataTransfer.dropEffect = COMPOSER_ATTACH_ENABLED ? "copy" : "none";
 			}}
 			onDragLeave={(event) => {
 				if (!hasFiles(event)) return;
@@ -67,6 +69,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				event.preventDefault();
 				event.stopPropagation();
 				clearDrag();
+				if (!COMPOSER_ATTACH_ENABLED) return;
 				const resolve = window.lh?.getPathForFile;
 				if (!resolve) { setNotice(BROWSER_NOTICE); return; }
 				// Inspect only the dropped item's type, never traverse its entries.

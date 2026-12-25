@@ -5,6 +5,7 @@ import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
+import { COMPOSER_ATTACH_ENABLED } from "@/components/composer-features";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
@@ -120,7 +121,7 @@ export function Composer({
 	onNext,
 	defaultDropTarget = true,
 	fileInsertion = true,
-	attach = true,
+	attach = COMPOSER_ATTACH_ENABLED,
 }: {
 	busy: boolean;
 	value: string;
@@ -174,8 +175,8 @@ export function Composer({
 				ref={editorRef}
 				value={value}
 				onValueChange={onChange}
-				defaultDropTarget={defaultDropTarget}
-				fileInsertion={fileInsertion}
+				defaultDropTarget={COMPOSER_ATTACH_ENABLED && defaultDropTarget}
+				fileInsertion={COMPOSER_ATTACH_ENABLED && fileInsertion}
 				onKeyDown={(e) => {
 					if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
 					// Esc ends dictation before anything else Esc might someday mean

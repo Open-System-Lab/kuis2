@@ -138,7 +138,7 @@ describe("attachment popup placement", () => {
 });
 
 describe("composer attach button", () => {
-	it("the choice menu owns one Escape; a newer modal covers it without dismissing it or submitting the composer", async () => {
+	it("the choice menu owns one Escape; a newer modal covers it without dismissing it or submitting the composer", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		await act(async () => f.button.click());
 		assert.equal(f.controller.getTopLayer()?.kind, "popup");
@@ -174,17 +174,13 @@ describe("composer attach button", () => {
 		assert.deepEqual(result, { paths: ["/notes/a.pdf"], skipped: 2 });
 	});
 
-	it("server render is the browser case: a disabled-looking paperclip between the input and Send", () => {
+	it("server render: no paperclip or file input when attach is disabled", () => {
 		const html = renderToStaticMarkup(<Composer busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend={false} />);
-		assert.match(html, /aria-label="Attach files"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Attach files"/);
-		const editor = html.indexOf("data-file-path-input");
-		const attach = html.indexOf('data-testid="attach-files"');
-		const send = html.indexOf('aria-label="Send"');
-		assert.ok(editor >= 0 && editor < attach && attach < send, "the paperclip follows the input and precedes Send");
-		assert.ok(html.includes('type="file"') && !html.includes("accept="), "any file type");
+		assert.doesNotMatch(html, /Attach files|attach-files|type="file"|data-file-path-input|data-file-path-default/);
+		assert.ok(html.includes('aria-label="Send"'));
 	});
 
-	it("desktop: the button offers Files/Folder, and Files keeps multi-file any-type chips at the caret", async () => {
+	it("desktop: the button offers Files/Folder, and Files keeps multi-file any-type chips at the caret", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		assert.equal(f.button.getAttribute("aria-disabled"), "false");
 		f.caret(4);
@@ -199,7 +195,7 @@ describe("composer attach button", () => {
 		assert.equal(f.byteReads, 0, "paths only — file contents are never read");
 	});
 
-	it("Folder inserts exactly one directory path (including empty folders) at the saved caret, without file selection or submits", async () => {
+	it("Folder inserts exactly one directory path (including empty folders) at the saved caret, without file selection or submits", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		f.caret(4);
 		f.setFolderResult("/course/empty folder");
@@ -215,7 +211,7 @@ describe("composer attach button", () => {
 		assert.equal(f.doc.querySelector("[webkitdirectory]"), null);
 	});
 
-	for (const result of [null, "relative/folder", new Error("cancel/failure")]) it(`folder cancellation or error preserves the draft (${String(result)})`, async () => {
+	for (const result of [null, "relative/folder", new Error("cancel/failure")]) it(`folder cancellation or error preserves the draft (${String(result)})`, { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		f.caret(4);
 		f.setFolderResult(result);
@@ -227,7 +223,7 @@ describe("composer attach button", () => {
 		assert.equal(f.doc.querySelector('[role="status"]') !== null, result !== null);
 	});
 
-	it("choices and errors portal outside the dock's clipping boundary, without removing dock clipping", async () => {
+	it("choices and errors portal outside the dock's clipping boundary, without removing dock clipping", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		const dock = f.doc.querySelector('[data-testid="clipping-dock"]')!;
 		await act(async () => { f.button.click(); });
@@ -247,7 +243,7 @@ describe("composer attach button", () => {
 		assert.equal(f.value, "readthis");
 	});
 
-	it("reanchors above the marked composer when its multiline boundary moves, not above the button", async () => {
+	it("reanchors above the marked composer when its multiline boundary moves, not above the button", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		await act(async () => { f.button.click(); });
 		const dock = f.doc.querySelector<HTMLElement>('[data-testid="clipping-dock"]')!;
@@ -256,7 +252,7 @@ describe("composer attach button", () => {
 		assert.equal(f.doc.querySelector<HTMLElement>('[role="menu"]')!.style.bottom, "354px");
 	});
 
-	it("paperclip menu focuses choices, supports arrows/Escape, and never submits a draft", async () => {
+	it("paperclip menu focuses choices, supports arrows/Escape, and never submits a draft", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		f.caret(4);
 		await act(async () => { f.button.click(); });
@@ -277,7 +273,7 @@ describe("composer attach button", () => {
 		assert.equal(f.sends, 0);
 	});
 
-	it("cancelled Files selection preserves draft and opens no folder chooser", async () => {
+	it("cancelled Files selection preserves draft and opens no folder chooser", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture();
 		await act(async () => { f.button.click(); });
 		await f.choice("Files");
@@ -287,7 +283,7 @@ describe("composer attach button", () => {
 		assert.equal(f.sends, 0);
 	});
 
-	it("browser: the button stays inert and the picker never opens", async () => {
+	it("browser: the button stays inert and the picker never opens", { skip: "COMPOSER_ATTACH_ENABLED is off (owner ask 2026-12-25)" }, async () => {
 		const f = await fixture({ desktop: false });
 		assert.equal(f.button.getAttribute("aria-disabled"), "true");
 		await act(async () => { f.button.click(); });
