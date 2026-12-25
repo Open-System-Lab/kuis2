@@ -151,7 +151,7 @@ test("native check reveal via click, reading input or bare Enter aborts on faile
 	} finally { await f.close(); }
 });
 
-test("Plugin standard composer keeps its draft and does not report transcription as a plugin callback failure", async () => {
+test("Plugin standard composer keeps its draft and does not report transcription as a plugin callback failure", { skip: "kuis2: Dictate and file-upload are disabled in the composer (owner ask 2026-12-25)" }, async () => {
 	const sent: string[] = [], reported: unknown[] = [];
 	function Draft() { const [value, setValue] = useState("typed message"); return <PluginStandardComposer composer={{ value, onChange: setValue, onSend: () => { sent.push(value); } }} dictation={{ onTranscript: setValue }} model={{ value: undefined, onChange() {} }} thinking={{ model: undefined, value: "off", onChange() {} }} onError={error => reported.push(error)} />; }
 	const f = await fixture("/plugins/fixture/overview", <Draft />);

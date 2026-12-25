@@ -490,7 +490,7 @@ for (const change of ["question key", "reveal"] as const) test(`host-thinking ca
 	assert.deepEqual(f.state.fallback, []); assert.equal(f.state.sent.length, 0);
 });
 
-test("unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in", async () => {
+test("unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ check: true }); assert.equal(f.state.mic, true); assert.equal(f.state.mounts, 0, "no plugin slot runs before check reveal");
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); f.socket.final("reading"); });
 	await act(async () => { (document.querySelector('[data-testid="teach-check-reveal"]') as HTMLElement).click(); });
@@ -604,7 +604,7 @@ test("renderer replacement cancels an old capture rather than delivering it to t
 	assert.equal(f.dictation.active, false); assert.deepEqual(replacementSpeech, []); assert.deepEqual(f.state.speech, []); assert.deepEqual(f.state.fallback, []);
 });
 
-test("failed speech aborts question reveal, retains reading and allows an explicit retry", async () => {
+test("failed speech aborts question reveal, retains reading and allows an explicit retry", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ check: true });
 	f.draft.readingThinking = "existing reading"; await f.render();
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); });
@@ -616,7 +616,7 @@ test("failed speech aborts question reveal, retains reading and allows an explic
 	await act(async () => { reveal().click(); }); assert.equal(f.state.reveal, false);
 });
 
-test("failed speech aborts plugin answer submission and releases its latch", async () => {
+test("failed speech aborts plugin answer submission and releases its latch", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ thinking: true });
 	f.draft.thinking = "existing thinking"; await f.render();
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); });
@@ -628,7 +628,7 @@ test("failed speech aborts plugin answer submission and releases its latch", asy
 	await f.commandSubmit(); assert.equal(f.state.sent.length, 1);
 });
 
-test("failed speech aborts unavailable plugin dismissal and releases its latch", async () => {
+test("failed speech aborts unavailable plugin dismissal and releases its latch", { skip: "kuis2: Dictate is disabled in the composer (owner ask 2026-12-25)" }, async () => {
 	const f = await fixture({ missing: true, thinking: true });
 	f.draft.thinking = "existing thinking"; await f.render();
 	await act(async () => { f.dictation.toggle(); }); await act(async () => { f.socket.open(); });
