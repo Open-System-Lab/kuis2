@@ -48,7 +48,6 @@ import { useAppearance } from "@/components/settings/appearance";
 import { dockContainerMax, layoutFontKey, questionCardGeometry, rootRem, type QuestionLayout } from "@/components/question-layout";
 import { QueuedSteersBody, type QueuedSteerLine } from "@/components/queued-steers";
 import { DictationBar, finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
-import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { PresenterPausedNotice, RoomPausedBanner, presenterPluginPaused } from "@/components/presenter-paused";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
@@ -392,7 +391,6 @@ export function Chat({
 	const pathname = usePathname();
 	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === `/chat/${encodeURIComponent(chatId)}`, viewKey: chatId, bodyRef: sessionFindScopeRef });
 	const { manager: pluginManager, snapshot: pluginSnapshot } = usePlugins();
-	const { open: openSettings } = useSettingsDialog();
 	const [, submissionChanged] = useState(0);
 	const [preparationError, setPreparationError] = useState<string>();
 	const [submissionRunner] = useState(() => new PluginSubmissionRunner(() => submissionChanged(n => n + 1)));
@@ -2232,7 +2230,7 @@ export function Chat({
 					onModelChange={recordSelectedModel}
 					composerBar={presenterOff ? null : <PluginComposerBarSlot context={{ surface: "session", chatId, kind: kind === "practice" ? "practice" : "teaching", audience: audienceState }} />}
 					presenterPaused={presenterOff}
-					presenterPausedNotice={<PresenterPausedNotice isAdmin={isAdmin} onOpenSettings={() => openSettings("plugins")} />}
+					presenterPausedNotice={<PresenterPausedNotice />}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					requiresReveal={requiresReveal}

@@ -26,18 +26,13 @@ test("presenter pause derives only from room audience and a disabled presenter-s
 	assert.equal(presenterPluginPaused("room", snapshot([])), true);
 });
 
-test("presenter paused notice is quiet, input-free and role-aware", () => {
+test("presenter paused notice is quiet text only, with no action button or input", () => {
 	const text = "Presenter mode is off — enable the Presenter switch plugin to continue this room.";
-	const admin = renderToStaticMarkup(<PresenterPausedNotice isAdmin onOpenSettings={() => {}} />);
-	assert.ok(admin.includes(text));
-	assert.ok(admin.includes("Open plugin settings"));
-	assert.ok(!admin.includes("Ask your admin"));
-	assert.equal(/<(input|textarea|select)\b|contenteditable/i.test(admin), false);
-	const nonAdmin = renderToStaticMarkup(<PresenterPausedNotice isAdmin={false} onOpenSettings={() => {}} />);
-	assert.ok(nonAdmin.includes(text));
-	assert.ok(nonAdmin.includes("Ask your admin to enable the Presenter switch"));
-	assert.ok(!nonAdmin.includes("Open plugin settings"));
-	assert.equal(/<(input|textarea|select)\b|contenteditable/i.test(nonAdmin), false);
+	const html = renderToStaticMarkup(<PresenterPausedNotice />);
+	assert.ok(html.includes(text));
+	assert.ok(!html.includes("Open plugin settings"));
+	assert.ok(!html.includes("Ask your admin"));
+	assert.equal(/<button\b|<a\b|<(input|textarea|select)\b|contenteditable/i.test(html), false);
 });
 
 test("room header paused banner replaces the join code wording", () => {

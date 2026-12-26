@@ -12,29 +12,10 @@ export function presenterPluginPaused(audience: ChatAudience, snapshot: PluginSn
 	return !(plugin?.info.enabled === true && plugin.phase !== "error");
 }
 
-export function PresenterPausedNotice({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings: () => void }) {
+export function PresenterPausedNotice() {
 	return (
 		<div data-testid="presenter-plugin-off-notice" role="status" className="flex flex-col items-start gap-2 px-4 py-3 text-sm text-muted-foreground">
 			<p>Presenter mode is off — enable the Presenter switch plugin to continue this room.</p>
-			{isAdmin ? (
-				<button
-					type="button"
-					data-testid="presenter-plugin-off-action"
-					onClick={onOpenSettings}
-					className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-				>
-					Open plugin settings
-				</button>
-			) : (
-				<button
-					type="button"
-					disabled
-					data-testid="presenter-plugin-off-action"
-					className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground"
-				>
-					Ask your admin to enable the Presenter switch
-				</button>
-			)}
 		</div>
 	);
 }
