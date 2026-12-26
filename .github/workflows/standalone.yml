@@ -116,4 +116,12 @@ jobs:
               --notes "Next standalone bundle for commit $GITHUB_SHA.
           Deploy: \`deploy/README.md\`; asset \`openmastery-$SHA.tar.gz\`."
           fi
+      - name: Notify deploy receiver (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          NTFY_TOPIC: ${{ secrets.OM_DEPLOY_NTFY_TOPIC }}
+        run: |
+          [ -n "$NTFY_TOPIC" ] || { echo "OM_DEPLOY_NTFY_TOPIC secret missing"; exit 1; }
+          curl -sS --fail -m 20 -d "$SHA" "https://ntfy.sh/$NTFY_TOPIC" > /dev/null
+          echo "notified deploy receiver for $SHA"
 

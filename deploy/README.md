@@ -57,3 +57,13 @@ runners see TCP timeouts on 22/80/443), so the deploy is pulled from the VM:
 The old workflow step that SSH'd from the runner is gone (it always timed out).
 `VPS_DEPLOY_KEY` and the `deploy` forced-command wrapper remain for manual
 operator deploys over ssh from ebot/tailnet.
+
+### Push trigger via ntfy.sh
+
+The standalone workflow also POSTs the built sha to the secret topic
+`OM_DEPLOY_NTFY_TOPIC` on `ntfy.sh` after publishing the release.
+`openmastery-ntfy-receiver.service` on the VM polls that topic every 15s and
+deploys a message only after validating: exactly 7 lowercase hex chars, the
+release asset `openmastery-<sha>.tar.gz` exists, and `<sha>` is on `main`
+(GitHub compare API). Invalid messages are logged and ignored. The 60s pull
+timer above stays as the fallback; whichever sees the new sha first deploys.
