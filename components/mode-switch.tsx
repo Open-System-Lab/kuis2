@@ -26,11 +26,16 @@ export function ModeSwitch({
 	mode,
 	onChange,
 	testId = "mode-switch",
-	className = "inline-flex items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-lg backdrop-blur",
+	compact = false,
+	className = compact
+		? "inline-flex items-center gap-0.5 rounded-full border border-border/80 bg-card/95 p-0.5"
+		: "inline-flex items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-lg backdrop-blur",
 }: {
 	mode: SessionMode;
 	onChange: (mode: SessionMode) => void;
 	testId?: string;
+	/** Small segmented-control form for the composer toolbar row. */
+	compact?: boolean;
 	className?: string;
 }) {
 	return (
@@ -43,13 +48,15 @@ export function ModeSwitch({
 					aria-pressed={mode === m}
 					onClick={() => onChange(m)}
 					className={
-						"flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors " +
+						(compact
+							? "flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors "
+							: "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ") +
 						(mode === m
 							? "bg-primary text-primary-foreground"
 							: "text-muted-foreground hover:bg-accent hover:text-foreground")
 					}
 				>
-					{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3.5" /> : <PresentationIcon aria-hidden="true" className="size-3.5" />}
+					{m === "practice" ? <DumbbellIcon aria-hidden="true" className={compact ? "size-3" : "size-3.5"} /> : <PresentationIcon aria-hidden="true" className={compact ? "size-3" : "size-3.5"} />}
 					{m === "practice" ? "Belajar mandiri" : "Mode presenter"}
 				</button>
 			))}

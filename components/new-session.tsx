@@ -198,7 +198,6 @@ export function DraftShell({
 						<div className="bg-background pb-[max(1rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 							<div className={DOCK}>
 								{/* Mode switch: Belajar mandiri (practice) | Mode presenter (teach). */}
-								{modeSwitch && <div className="mb-2 flex justify-center">{modeSwitch}</div>}
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
 										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
@@ -226,6 +225,7 @@ export function DraftShell({
 										/>
 								</div>
 								<StatsBar
+									leadingSlot={modeSwitch}
 									dictationSlot={<DictationBar dictation={dictation} />}
 									turns={[]}
 								/>
@@ -356,7 +356,7 @@ export function NewSession({ initialConfigured, mode: initialMode = "teach" }: {
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
-				modeSwitch={<ModeSwitch mode={mode} onChange={changeMode} />}
+				modeSwitch={<ModeSwitch mode={mode} onChange={changeMode} compact />}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}

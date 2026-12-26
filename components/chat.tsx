@@ -1871,6 +1871,7 @@ export function Chat({
 						<ModeSwitch
 							mode={kind === "practice" ? "practice" : "teach"}
 							testId="chat-mode-switch"
+							compact
 							className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/80 bg-card/95 p-0.5"
 							onChange={(next: SessionMode) => {
 								storeSessionMode(next);

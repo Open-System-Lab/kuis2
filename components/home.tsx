@@ -16,6 +16,7 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
 import { StatsBar } from "@/components/stats-bar";
+import { ModeSwitch } from "@/components/mode-switch";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { PathInput } from "@/components/path-input";
 import { SessionStarter } from "@/components/start-session";
@@ -231,29 +232,6 @@ export function Home({
 			    px-4) so nothing shifts when a session starts (owner). */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4 narrow:px-2.5">
-					{/* Mode switch: Belajar mandiri (practice) | Mode presenter (teach) — visible above the composer. */}
-					<div className="mb-2 flex justify-center">
-						<div role="group" aria-label="Mode" data-testid="home-mode-switch" className="inline-flex items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-lg backdrop-blur">
-							{(["practice", "teach"] as const).map((m) => (
-								<button
-									key={m}
-									type="button"
-									data-testid={`home-mode-${m}`}
-									aria-pressed={mode === m}
-									onClick={() => setMode(m)}
-									className={
-										"flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors " +
-										(mode === m
-											? "bg-primary text-primary-foreground"
-											: "text-muted-foreground hover:bg-accent hover:text-foreground")
-									}
-								>
-									{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3.5" /> : <PresentationIcon aria-hidden="true" className="size-3.5" />}
-									{m === "practice" ? "Belajar mandiri" : "Mode presenter"}
-								</button>
-							))}
-						</div>
-					</div>
 					{/* The pick bar (owner vision, 2026-10-04): the chain
 					    table's selection is PERSISTENT — picked
 					    propositions show here as a count + Clear in EITHER
@@ -339,6 +317,7 @@ export function Home({
 					    while the RIGHT keeps the strong-slot control (fix wave: the
 					    pills write /api/settings/models). */}
 					<StatsBar
+						leadingSlot={<ModeSwitch mode={mode} onChange={setMode} compact testId="home-mode-switch" />}
 						dictationSlot={<DictationBar dictation={dictation} />}
 						turns={[] as TurnUsage[]}
 					/>
