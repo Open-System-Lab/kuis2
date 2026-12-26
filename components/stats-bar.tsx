@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { CLAUDE_CODE_PROVIDER, sessionCacheHitRate, subscriptionLabels, subscriptionLabel, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@/src/core";
 import { formatTokens, formatUsd, planCostLabel, prettyModel } from "@/components/usage-format";
-import { catalogLimits, useModelCatalog } from "@/components/model-picker";
+import { ModelControl, catalogLimits, useModelCatalog } from "@/components/model-picker";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 import { useInteractionLayers } from "@/components/interaction-layers";
+import { useIsAdmin } from "@/components/admin-context";
 
 export function formatContextMeasurement(tokens: number | null, limit: number | null): string {
 	const numerator = tokens === null ? "?" : formatTokens(tokens);
@@ -46,8 +47,10 @@ export function StatsBar({
 	contextTokens = null,
 	cliContextWindow = null,
 	pricing,
+	dictationSlot,
 	chatId,
-	selectedModel,
+	leadingSlot,
+	onModelChange,
 	portalHostRef,
 }: {
 	turns: TurnUsage[];
@@ -55,17 +58,32 @@ export function StatsBar({
 	cliContextWindow?: ReturnType<typeof cliContextWindowOf>;
 	pricing?: SessionPricing;
 	/** The bound session (per-session models, owner 2026-09-28): present
-	 *  on the in-session bar. */
+	 *  on the in-session bar — the model control binds THE SESSION'S own
+	 *  record; absent on the draft surfaces, where it binds the strong
+	 *  slot (the new-session default). */
 	chatId?: string;
-	/** Effective model identity the composer's model control reports (the
-	 *  context denominator's source; the control itself lives in the
-	 *  composer row now). */
-	selectedModel?: string;
+	/** The same effective identity the visible model control owns. */
+	onModelChange?: (model: string | undefined) => void;
 	/** In a session, the unclipped page body keeps the panel in the same
 	 * paint and interaction stratum as the dock and newer session views. */
 	portalHostRef?: RefObject<HTMLElement | null>;
+	/** The dictation strip (STT wave, 2026-09-17): the row's middle is dead
+	 *  space between the session data and the model control — the mic
+	 *  button lives there, and while recording the meter unfurls to fill
+	 *  whatever width the row has (owner placement). */
+	dictationSlot?: ReactNode;
+	/** The row's LEFT edge (practice sessions, 2026-10-04): the home
+	 *  composer's teach | practice switch rides here — before the session
+	 *  data (which renders nothing pre-chat on that surface). */
+	leadingSlot?: ReactNode;
 }) {
 	const [open, setOpen] = useState(false);
+	const isAdmin = useIsAdmin();
+	const [selectedModel, setSelectedModel] = useState<string | undefined>();
+	const modelChanged = useCallback((model: string | undefined) => {
+		setSelectedModel(model);
+		onModelChange?.(model);
+	}, [onModelChange]);
 	// Same dropdown discipline as the model control (owner, df4433f treatment,
 	// stats round 1): close on any pointerdown outside the bar or on Escape.
 	const barRef = useRef<HTMLDivElement>(null);
@@ -104,6 +122,9 @@ export function StatsBar({
 			    outside-close ref anchors HERE too (owner, round 3): on the whole
 			    bar it wrapped the model control, so clicking model/thinking never
 			    counted as outside — the asymmetry the owner observed. */}
+			{/* The leading slot (2026-10-04): the leftmost control surface —
+			    the home composer's mode switch. */}
+			{leadingSlot}
 			{/* The left side: the session-data summary — only once a session
 			    exists (turns). Pre-chat renders nothing (see the header). */}
 			{(chatId || turns.length > 0) && (
@@ -189,6 +210,17 @@ export function StatsBar({
 				)}
 			</div>
 			)}
+			{/* The middle slot: dictation (owner, 2026-09-17). flex-1 lets the
+			    meter expand into the row's free width; justify-center keeps the
+			    lone idle mic button visually centered. */}
+			{dictationSlot && (
+				<div className="flex min-w-0 flex-1 items-center justify-center">{dictationSlot}</div>
+			)}
+			{/* The model + thinking control — one controller for the conversation
+			    agents (prober/teacher); the record's `turns` above still folds
+			    the ACTUAL models billed, regardless of what the picker says. */}
+			{/* Provider/model picker is admin-only; normal hosts see no model config. */}
+			{isAdmin && <ModelControl chatId={chatId} onModelChange={modelChanged} />}
 		</div>
 	);
 }

@@ -87,12 +87,10 @@ for (const c of created) {
 	if (isRoom) {
 		assert.equal(hasBadge, true, `${c.key}: header badge present`);
 		assert.ok(flat.includes(c.expectBadge), `${c.key}: header reads ${c.expectBadge}`);
-		assert.equal(html.includes('data-testid="start-room"'), false, `${c.key}: no start-room on a presenter session`);
 		assert.equal(html.includes(code), false, `${c.key}: room code never in server HTML`);
 	} else {
 		assert.equal(hasBadge, false, `${c.key}: no audience word on a Mandiri session`);
 		assert.ok(!flat.includes("Presenter · "), `${c.key}: no Presenter · header on solo`);
-		assert.equal(html.includes('data-testid="start-room"'), true, `${c.key}: explicit start-room action present`);
 		assert.equal(html.includes('data-testid="room-panel"') || html.includes('data-testid="room-button"'), false, `${c.key}: no room panel on solo`);
 	}
 	table.push({ combo: c.key, kind: row.kind, audience: row.audience, roomCode: code ?? "—", header: c.expectBadge ?? "(no audience word)" });
@@ -121,7 +119,7 @@ for (const c of created.filter((x) => x.audience === "room")) {
 	const draft = await req("/chat/new?audience=room");
 	assert.equal(draft.status, 200, "draft /chat/new?audience=room 200");
 	const draftHtml = await draft.text();
-	assert.ok(draftHtml.includes('data-testid="new-session-audience-switch-room"'), "draft renders Presenter toggle");
+	assert.ok(draftHtml.includes('data-testid="composer"'), "draft renders the composer");
 	assert.equal(chatRow(solo.id).audience, "solo", "switching on a draft never flips the live session");
 	assert.equal(roomCount(), before, "no orphan room code from a switch attempt");
 	ok("no orphan code after switch attempt", `rooms=${before}`);
@@ -167,8 +165,10 @@ for (const c of created.filter((x) => x.audience === "room")) {
 	ok("landing two questions", "Cara belajar / Belajar dengan");
 }
 
-// Composer: ONE rounded row carries input + mic inside; the Mandiri | Presenter
-// pill floats ABOVE the composer; no stacked control bar below.
+// Composer (original design, pre-87a3a88): the composer form is input + send
+// only; the StatsBar row below carries the mic (middle) and the admin model
+// control (right). No audience switch is core chrome: the presenter-switch
+// plugin owns that control through the generic composer-bar slot.
 {
 	const insideForm = (html, testid) => {
 		const i = html.indexOf("<form");
@@ -176,26 +176,28 @@ for (const c of created.filter((x) => x.audience === "room")) {
 		const k = html.indexOf(`data-testid="${testid}"`);
 		return i >= 0 && j > i && k > i && k < j;
 	};
+	const afterForm = (html, testid) => {
+		const j = html.indexOf("</form>");
+		const k = html.indexOf(`data-testid="${testid}"`);
+		return j >= 0 && k > j;
+	};
 	const home = await (await req("/")).text();
-	const sw = home.indexOf('data-testid="home-audience-switch"');
-	const fm = home.indexOf("<form");
-	assert.ok(home.includes('data-testid="home-audience-switch"'), "home floating audience switch");
-	assert.ok(sw > 0 && sw < fm, "home switch floats above the composer");
-	assert.ok(insideForm(home, "composer-tools"), "home tools inside the composer row");
-	assert.ok(insideForm(home, "dictation-toggle"), "home mic inside the composer row");
-	assert.ok(!home.includes('data-testid="stats-bar"'), "home has no stacked stats bar");
-	assert.ok(!home.includes('data-testid="home-mode-switch"'), "no old mode switch");
+	assert.ok(afterForm(home, "stats-bar"), "home keeps the stats bar below the composer");
+	assert.ok(afterForm(home, "dictation-toggle"), "home mic rides the stats bar row");
+	assert.ok(!insideForm(home, "composer-tools") && !insideForm(home, "dictation-toggle"), "home composer row is input + send only");
+	assert.ok(!home.includes('data-testid="home-mode-switch"') && !home.includes('data-testid="home-audience-switch"'), "no core switch above the composer");
 	const draft = await (await req("/chat/new?audience=room")).text();
-	assert.ok(draft.indexOf('data-testid="new-session-audience-switch"') < draft.indexOf("<form"), "draft switch floats above the composer");
-	assert.ok(insideForm(draft, "composer-tools"), "draft tools inside the composer row");
-	assert.match(draft, /data-testid="new-session-audience-switch-room"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-testid="new-session-audience-switch-room"/);
-	assert.ok(!draft.includes('data-testid="stats-bar"'), "draft has no stacked stats bar");
+	assert.ok(afterForm(draft, "stats-bar"), "draft keeps the stats bar below the composer");
+	assert.ok(afterForm(draft, "dictation-toggle"), "draft mic rides the stats bar row");
+	assert.ok(!insideForm(draft, "composer-tools") && !insideForm(draft, "dictation-toggle"), "draft composer row is input + send only");
+	assert.ok(!draft.includes('data-testid="new-session-audience-switch"'), "no core switch on the draft");
 	const roomChat = created.find((c) => c.key === "teach-room");
 	const chatHtml = await (await req(`/chat/${roomChat.id}`)).text();
-	assert.ok(chatHtml.indexOf('data-testid="chat-audience-switch"') < chatHtml.indexOf("<form"), "chat switch floats above the composer");
-	assert.ok(insideForm(chatHtml, "composer-tools"), "chat tools inside the composer row");
-	assert.ok(insideForm(chatHtml, "dictation-toggle"), "chat mic inside the composer row");
-	ok("composer", "mic/model inside the single composer row, Mandiri|Presenter pill floating above, no stacked control bar");
+	assert.ok(afterForm(chatHtml, "stats-bar"), "chat keeps the stats bar below the composer");
+	assert.ok(afterForm(chatHtml, "dictation-toggle"), "chat mic rides the stats bar row");
+	assert.ok(!insideForm(chatHtml, "composer-tools") && !insideForm(chatHtml, "dictation-toggle"), "chat composer row is input + send only");
+	assert.ok(!chatHtml.includes('data-testid="chat-audience-switch"') && !chatHtml.includes('data-testid="start-room"'), "no core audience switch in the chat chrome");
+	ok("composer", "original composer (input + send only; mic/model in the stats bar row below); Mandiri|Presenter is the plugin's composer-bar slot");
 }
 
 console.log("COMBINATIONS");

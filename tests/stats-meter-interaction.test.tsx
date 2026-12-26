@@ -15,6 +15,7 @@ Object.assign(globalThis, { window: dom.window, document: dom.document, Element:
 
 test("meter keeps its measured numerator across selected-model/catalog changes, and renders post-compaction unknown", async () => {
 	const originalFetch = globalThis.fetch;
+	let selected = "a";
 	const catalog: ModelCatalogResponse = {
 		models: ["a", "b"].map((id, i) => ({ id, provider: "fixture", name: id, input: ["text"], reasoning: false, supportedLevels: ["off"], maxTokens: 1000, contextWindow: 100_000 * (i + 1), cost: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 } })),
 		providers: [], defaults: null, slots: { strong: null, cheap: null, vision: null }, rolePins: {} as ModelCatalogResponse["rolePins"],
@@ -22,6 +23,7 @@ test("meter keeps its measured numerator across selected-model/catalog changes, 
 	globalThis.fetch = async (input) => {
 		if (input === "/api/models") return Response.json(catalog);
 		if (input === "/api/settings") return Response.json({ settings: { models: {} } });
+		if (input === "/api/chats/fixture") return Response.json({ settings: { model: { provider: "fixture", id: selected }, thinkingLevel: "off" } });
 		throw new Error(`unexpected fixture request ${String(input)}`);
 	};
 	const host = document.createElement("div"); document.body.append(host);
@@ -29,18 +31,16 @@ test("meter keeps its measured numerator across selected-model/catalog changes, 
 	const turn: TurnUsage = { id: "summary", messageId: "marker", at: "fixture", model: "fixture:a", steps: [{ inputTokens: 4300, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 }] };
 	const pricing = { cost: 0.003, unpriced: 0, turnCosts: { summary: 0.003 } };
 	try {
-		// The composer's model control reports the effective selection; StatsBar
-		// takes it as a prop (d872ce8 moved the control into the composer row).
-		await act(async () => root.render(<StatsBar chatId="fixture" selectedModel="fixture:a" turns={[turn]} contextTokens={83_000} pricing={pricing} />));
+		await act(async () => root.render(<StatsBar chatId="fixture" turns={[turn]} contextTokens={83_000} pricing={pricing} />));
 		const context = () => host.querySelector('[data-testid="stats-context"]')?.textContent;
 		assert.equal(context(), "83k / 100k", "summarizer's 4.3k money log is not the meter source");
+		selected = "b";
 		await act(async () => notifySettingsSaved("models"));
-		await act(async () => root.render(<StatsBar chatId="fixture" selectedModel="fixture:b" turns={[turn]} contextTokens={83_000} pricing={pricing} />));
 		assert.equal(context(), "83k / 200k", "only denominator changes");
-		await act(async () => root.render(<StatsBar chatId="fixture" selectedModel="fixture:b" turns={[turn]} contextTokens={null} pricing={pricing} />));
+		await act(async () => root.render(<StatsBar chatId="fixture" turns={[turn]} contextTokens={null} pricing={pricing} />));
 		assert.equal(context(), "? / 200k");
 		assert.equal(host.querySelector('[data-testid="stats-cost"]')?.textContent, "$0.0030", "summary spending is still visible");
-		await act(async () => root.render(<StatsBar chatId="fixture" selectedModel="fixture:b" turns={[turn]} contextTokens={72_000} pricing={pricing} />));
+		await act(async () => root.render(<StatsBar chatId="fixture" turns={[turn]} contextTokens={72_000} pricing={pricing} />));
 		assert.equal(context(), "72k / 200k");
 	} finally {
 		await act(async () => root.unmount()); host.remove(); globalThis.fetch = originalFetch;

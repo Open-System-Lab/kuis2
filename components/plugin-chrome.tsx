@@ -2,13 +2,51 @@
 
 import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { EllipsisIcon, PuzzleIcon } from "lucide-react";
-import type { PluginAction, PluginActionContext } from "@/src/core";
+import type { PluginAction, PluginActionContext, PluginCleanup, PluginComposerBar, PluginComposerBarContext } from "@/src/core";
 import type { FrontendPlugin } from "@/components/plugin-manager";
 import { usePlugins } from "@/components/plugins";
 import { useSidebar } from "@/components/sidebar";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
+
+/** Plugin controls mounted above the composer (home, drafts, sessions). The
+ *  plugin owns the control; this generic slot only supplies the container. */
+export function PluginComposerBarSlot({ context }: { context: Omit<PluginComposerBarContext, "pathname"> }) {
+	const { snapshot } = usePlugins();
+	const pathname = typeof window === "undefined" ? "/" : window.location?.pathname ?? "/";
+	const bars = snapshot.plugins.filter(plugin => plugin.info.enabled && plugin.phase === "active" && plugin.composerBar);
+	if (!bars.length) return null;
+	return <div data-testid="plugin-composer-bar" className="pointer-events-auto mb-2 flex flex-wrap items-start justify-center gap-2">
+		{bars.map(plugin => <ComposerBarMount key={plugin.info.id} id={plugin.info.id} bar={plugin.composerBar!} context={{ ...context, pathname }} />)}
+	</div>;
+}
+
+function ComposerBarMount({ id, bar, context }: { id: string; bar: PluginComposerBar; context: PluginComposerBarContext }) {
+	const host = useRef<HTMLDivElement>(null);
+	const key = JSON.stringify(context);
+	useEffect(() => {
+		const el = host.current;
+		if (!el) return;
+		const controller = new AbortController();
+		let disposed = false;
+		let cleanup: PluginCleanup | undefined;
+		try {
+			void Promise.resolve(bar.mount(el, JSON.parse(key) as PluginComposerBarContext, controller.signal)).then((fn) => {
+				if (typeof fn !== "function") return;
+				if (disposed) { try { fn(); } catch {} }
+				else cleanup = fn;
+			}).catch(() => {});
+		} catch {}
+		return () => {
+			disposed = true;
+			controller.abort();
+			const fn = cleanup; cleanup = undefined;
+			if (fn) { try { void Promise.resolve(fn()).catch(() => {}); } catch {} }
+		};
+	}, [bar, key]);
+	return <div ref={host} data-plugin-composer-bar={id} className="flex justify-center" />;
+}
 
 export interface PlacedPluginAction {
 	key: string;

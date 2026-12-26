@@ -81,6 +81,7 @@ a plugin.
 | Goal | API / reference |
 | --- | --- |
 | Own screen and controls | `registerView`, actions, `ctx.ui` below |
+| Control above the composer (home, drafts, sessions) | `registerComposerBar` (one per activation; host supplies the container and surface context) |
 | Dedicated plugin settings | `registerSettings` below |
 | Inspect the current session, including unsent input | Session top-bar `context.view`; [view context](plugin-view-context.md) |
 | Add instructions or tools to existing agents | `registerInstructions`, `registerTools` below |
@@ -271,6 +272,16 @@ surfaces are separate overlay siblings, not children of the background scroll vi
 `ctx.app` exposes `pathname()`, `openSession(id)`, `openHome()`, `openView(id)` and
 `openSettings()`; the latter two target this plugin. It exposes no private React context
 or graph-selection internals.
+
+### Composer bar
+
+`ctx.registerComposerBar({ mount(container, context, signal) })` mounts a
+plugin-owned control above the composer on home, new-session drafts and
+sessions. One registration per activation; returns an unregister function and
+aborts existing mounts on unregister/disable. `context` names the surface
+(`home` | `draft` | `session`), the pathname, and on a session the `chatId`,
+`kind` and stored `audience`. The host keeps no state for the control; the
+plugin owns its rendering, state and any navigation.
 
 ### Actions
 

@@ -1,7 +1,7 @@
 import type {
 	PluginAction, PluginCleanup, PluginFrontendContext, PluginFrontendModule, PluginInfo,
 	PluginNotification, PluginView, ServerEvent, PluginCodeBlockRenderer, PluginToolRenderer,
-	PluginActionContext, PluginActionPlacement, PluginSettingsRegistration, PluginPageActionContext, PluginActionShortcut, CommunityOffer,
+	PluginActionContext, PluginActionPlacement, PluginSettingsRegistration, PluginPageActionContext, PluginActionShortcut, CommunityOffer, PluginComposerBar,
 } from "@/src/core";
 
 import { preparePluginShortcut, copyPluginSubmissionTarget, preparePluginSubmissionInterceptor, type PluginSubmissionInterceptor, type PluginSubmissionTarget } from "../src/core/index.ts";
@@ -26,6 +26,7 @@ export interface FrontendPlugin {
 	placements: PluginActionPlacement[];
 	actionBusy: string[];
 	settings?: PluginSettingsRegistration;
+	composerBar?: PluginComposerBar;
 	busy: boolean;
 }
 export type CatalogOperation = { id: string; phase: "pending" | "success" | "error"; message: string };
@@ -60,6 +61,7 @@ interface Lifecycle {
 	shortcuts: Map<string, PluginActionShortcut>;
 	placements: Map<string, PluginActionPlacement>;
 	actionBusy: Set<string>;
+	composerBar?: PluginComposerBar;
 	codeBlocks: Map<string, CodeBlockRegistration>;
 	toolRenderers: Map<string, ToolRendererRegistration>;
 	questionRenderers: Map<string, QuestionRendererRegistration>;
@@ -158,7 +160,7 @@ export class PluginFrontendManager {
 				info, phase: life?.phase ?? (info.enabled ? (info.status === "error" ? "error" : "active") : "disabled"),
 				error: life?.error ?? this.cleanupErrors.get(info.id) ?? info.error, views: [...(life?.views.values() ?? [])],
 				actions: [...(life?.actions.values() ?? [])], shortcuts: [...(life?.shortcuts ?? [])].map(([actionId, shortcut]) => ({ actionId, shortcut })), placements: [...(life?.placements.values() ?? [])],
-				actionBusy: [...(life?.actionBusy ?? [])], settings: life?.settings, busy: this.pending.has(info.id),
+				actionBusy: [...(life?.actionBusy ?? [])], settings: life?.settings, composerBar: life?.composerBar, busy: this.pending.has(info.id),
 			};
 		}) };
 		for (const listener of [...this.listeners]) listener();
@@ -208,7 +210,7 @@ export class PluginFrontendManager {
 		if (this.lives.get(life.id) === life) this.lives.delete(life.id);
 		if (life.teardown) return life.teardown;
 		life.controller.abort();
-		life.views.clear(); life.actions.clear(); life.placements.clear(); life.actionBusy.clear(); life.settings = undefined;
+		life.views.clear(); life.actions.clear(); life.placements.clear(); life.actionBusy.clear(); life.settings = undefined; life.composerBar = undefined;
 		life.codeBlocks.clear(); life.toolRenderers.clear(); life.questionRenderers.clear(); life.problemRenderers.clear(); life.submissionInterceptors.clear();
 		life.notifications.clear(); life.events.clear(); life.resyncs.clear();
 		const cleanups = [...life.cleanups].reverse();
@@ -425,6 +427,14 @@ export class PluginFrontendManager {
 					ui = thisManager.host.createUi({ signal: life.controller.signal, pluginId: life.id, onError: error => thisManager.report(life, error) });
 				}
 				return ui;
+			},
+			registerComposerBar: bar => {
+				if (!this.current(life)) return () => {};
+				if (!bar || typeof bar.mount !== "function") throw new Error("Plugin composer bar must be a mount function");
+				if (life.composerBar) throw new Error("Only one plugin composer bar is allowed per activation");
+				const owned = Object.freeze({ mount: bar.mount.bind(bar) });
+				life.composerBar = owned; this.publish();
+				return () => { if (life.composerBar === owned) { life.composerBar = undefined; this.publish(); } };
 			},
 			registerCodeBlock: renderer => registerRenderer(life.codeBlocks, renderer, "language"),
 			registerToolRenderer: renderer => registerRenderer(life.toolRenderers, renderer, "toolName"),

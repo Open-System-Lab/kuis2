@@ -96,8 +96,6 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
-import { AudienceSwitch, storeSessionAudience } from "@/components/audience-switch";
-import { ModelControl } from "@/components/model-picker";
 import { PracticeDock } from "@/components/practice-dock";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
 import { practiceProblemForCall } from "@/src/core";
@@ -106,7 +104,7 @@ import { readPluginProblemSubmission, pluginProblemById } from "@/src/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { TopBar } from "@/components/top-bar";
-import { PluginSessionTopBarActions } from "@/components/plugin-chrome";
+import { PluginComposerBarSlot, PluginSessionTopBarActions } from "@/components/plugin-chrome";
 import { RoomPanel } from "@/components/room-panel";
 import { usePluginShortcutPage } from "@/components/plugin-shortcuts";
 import { createPluginSessionActionContext, type PluginSessionViewInput } from "@/src/core";
@@ -374,21 +372,9 @@ export function Chat({
 	// settled terminal's callback — a stable ref assigned below, once
 	// syncFromServer exists (refs, not closures: no stale capture).
 	const reattachSettledRef = useRef<() => void>(() => {});
-	// Two-axis model: audience is fixed at creation. A solo chat can start a
-	// room explicitly (row + flag together); toggling the composer switch on
-	// an OPEN chat never flips this one — it opens a new draft with that
-	// audience.
-	const [audienceState, setAudienceState] = useState<ChatAudience>(audience);
-	const startRoom = useCallback(async () => {
-		try {
-			const res = await fetch("/api/room/create", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ chatId }),
-			});
-			if (res.ok) setAudienceState("room");
-		} catch { /* the button stays for a retry */ }
-	}, [chatId]);
+	// Two-axis model: audience is fixed at creation (the presenter-switch
+	// plugin controls the choice before creation; an open chat never flips).
+	const audienceState = audience;
 
 	// THE SESSION HOOK (Wave D, owner-approved 2026-09-26): the app-owned
 	// replacement for useChat + the AI-SDK transport. The record is native
@@ -1903,17 +1889,6 @@ export function Chat({
 					    only once a live room row exists (RoomPanel renders
 					    nothing on 404 — no auto-mint). */}
 					{audienceState === "room" && <RoomPanel chatId={chatId} />}
-					{roomRole === "host" && audienceState === "solo" && (
-						<button
-							type="button"
-							data-testid="start-room"
-							onClick={() => void startRoom()}
-							className="lh-no-drag flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-						>
-							<PresentationIcon className="size-3" aria-hidden="true" />
-							Start room
-						</button>
-					)}
 					<TurnCounterPill role={roomRole} usage={turnUsage} credit={turnCredit} />
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
 				</TopBar>
@@ -2248,25 +2223,8 @@ export function Chat({
 					compactionRunning={compacting}
 					onSubmitThinking={submitThinking}
 					chatId={chatId}
-					selectedModel={selectedModel}
-					audienceSwitch={roomRole === "host" ? (
-						<AudienceSwitch
-							audience={audienceState}
-							testId="chat-audience-switch"
-							onChange={(next) => {
-								if (next === audienceState) return;
-								// Audience is fixed once created; switching on an open
-								// chat starts a fresh draft with that audience (the
-								// draft's kind keeps this session's kind) — never
-								// flips the live session and never mints a code.
-								storeSessionAudience(next);
-								const params = new URLSearchParams();
-								if (kind === "practice") params.set("mode", "practice");
-								params.set("audience", next);
-								router.push(`/chat/new?${params.toString()}`);
-							}}
-						/>
-					) : undefined}
+					onModelChange={recordSelectedModel}
+					composerBar={<PluginComposerBarSlot context={{ surface: "session", chatId, kind: kind === "practice" ? "practice" : "teaching", audience: audienceState }} />}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					requiresReveal={requiresReveal}
@@ -2279,6 +2237,7 @@ export function Chat({
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={setDockReserve}
+					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					setupCta={isAdmin ? (
@@ -2325,13 +2284,7 @@ export function Chat({
 							nextProblem={nextReady}
 							onNext={sendNext}
 							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
-							// Mic + model controls INSIDE the single rounded composer
-							// row (owner composer shot) — no stacked bar below.
-							tools={<>
-								<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />
-								{isAdmin && <ModelControl chatId={chatId} onModelChange={recordSelectedModel} />}
-							</>}
-						/>
+							/>
 						)
 					}
 					onSubmitAnswer={(output) => {
@@ -2603,11 +2556,12 @@ export function DockOverlay({
 	composer,
 	onSubmitAnswer,
 	chatId,
-	selectedModel,
+	dictationSlot,
+	onModelChange,
+	composerBar,
 	onReserve,
 	plan,
 	onOpenPlan,
-	audienceSwitch,
 	dictationCancel,
 	setupCta,
 	queuedSteers,
@@ -2666,11 +2620,9 @@ export function DockOverlay({
 	pricing?: SessionPricing;
 	composer: React.ReactNode;
 	onSubmitAnswer: (output: QuestionAnswerData) => void;
-	/** The model control's pass-through (the composer row hosts it). */
+	/** The model control's pass-through (the stats bar hosts it). */
 	chatId: string;
-	/** Effective model identity reported by the composer's model control
-	 *  (the stats summary's context denominator). */
-	selectedModel?: string;
+	onModelChange: (model: string | undefined) => void;
 	/** Reports the dock's settled height (block + gradient) — ChatView's
 	 *  dockReserve state feeds the transcript's spacer from it. */
 	onReserve: (h: number) => void;
@@ -2679,11 +2631,13 @@ export function DockOverlay({
 	plan?: React.ReactNode;
 	/** Opens the full-DAG popup (the marginalia + chip share it). */
 	onOpenPlan: () => void;
-	/** The Belajar-dengan switch (Mandiri | Presenter): FLOATING above the
-	 *  composer shell, never embedded in the composer row. */
-	audienceSwitch?: React.ReactNode;
-	/** Esc in a pending question's field stops dictation (the stop belongs
-	 *  to the page-owned hook, threaded down). */
+	/** The dictation strip (STT wave, 2026-09-17): rendered in the stats
+	 *  bar's middle slot — the mic button + live meter (components/dictation.tsx). */
+	dictationSlot?: React.ReactNode;
+	/** Plugin slot above the composer (original floating-pill spot). */
+	composerBar?: React.ReactNode;
+	/** Esc in a pending question's field stops dictation (the strip is the
+	 *  stats bar's; the stop belongs to the page-owned hook, threaded down). */
 	dictationCancel?: () => void;
 	/** The queued-steer indicator's lines (composer steering, 2026-10-03):
 	 *  already filtered by visibleQueuedSteers — only undrained steers. */
@@ -3109,7 +3063,7 @@ export function DockOverlay({
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={cn(DOCK, "narrow:px-2.5")} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
 					<div ref={bodyRef}>
-					{audienceSwitch && <div className="pointer-events-auto mb-2 flex justify-center">{audienceSwitch}</div>}
+					{composerBar}
 					{setupCta}
 					{turnWall && <div className="pointer-events-auto mb-2 rounded-2xl border bg-card shadow-lg">{turnWall}</div>}
 					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-2xl border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
@@ -3194,9 +3148,10 @@ export function DockOverlay({
 						contextTokens={contextTokens}
 						cliContextWindow={cliContextWindow}
 						pricing={pricing}
+						dictationSlot={dictationSlot}
 						chatId={chatId}
-						selectedModel={selectedModel}
-					/>
+						onModelChange={onModelChange}
+						/>
 					{/* The scroll-down disc (moved here from the Conversation,
 					    owner refinement round 2026-09-24): anchored to the BLOCK's
 					    top edge — above the composer shell AND the stats row, in

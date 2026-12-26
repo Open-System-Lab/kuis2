@@ -13,6 +13,8 @@
 - [PluginCleanup](#plugincleanup)
 - [PluginCodeBlockProps](#plugincodeblockprops)
 - [PluginCodeBlockRenderer](#plugincodeblockrenderer)
+- [PluginComposerBar](#plugincomposerbar)
+- [PluginComposerBarContext](#plugincomposerbarcontext)
 - [PluginFrontendContext](#pluginfrontendcontext)
 - [PluginFrontendModule](#pluginfrontendmodule)
 - [PluginGraphFileData](#plugingraphfiledata)
@@ -652,6 +654,93 @@ mount(container: HTMLElement, block: PluginCodeBlockProps): void | PluginCleanup
 
 **Returns:** `void \| PluginCleanup \| Promise<void \| PluginCleanup>`.
 
+## PluginComposerBar
+
+Public SDK type, exported as `PluginComposerBar`. Import with `import type`; the SDK has no runtime exports.
+
+```ts
+export interface PluginComposerBar {
+    mount(container: HTMLElement, context: PluginComposerBarContext, signal: AbortSignal): void | PluginCleanup | Promise<void | PluginCleanup>;
+}
+```
+
+**Related types:** [PluginCleanup](plugins.md#plugincleanup), [PluginComposerBarContext](plugins.md#plugincomposerbarcontext).
+
+**Member index** (including nested object members; inherited members are defined in the linked base types):
+
+- [mount](#plugincomposerbar-mount)
+
+### PluginComposerBar mount
+
+```ts
+mount(container: HTMLElement, context: PluginComposerBarContext, signal: AbortSignal): void | PluginCleanup | Promise<void | PluginCleanup>;
+```
+
+| Parameter | Type |
+| --- | --- |
+| `container` | `HTMLElement` |
+| `context` | `PluginComposerBarContext` |
+| `signal` | `AbortSignal` |
+
+**Returns:** `void \| PluginCleanup \| Promise<void \| PluginCleanup>`.
+
+## PluginComposerBarContext
+
+Public SDK type, exported as `PluginComposerBarContext`. Import with `import type`; the SDK has no runtime exports.
+
+Host mount above the composer. The plugin owns the control and its state;
+the host supplies the container and the current surface context.
+
+```ts
+export interface PluginComposerBarContext {
+    surface: "home" | "draft" | "session";
+    pathname: string;
+    chatId?: string;
+    kind?: "teaching" | "practice";
+    audience?: "solo" | "room";
+}
+```
+
+**Member index** (including nested object members; inherited members are defined in the linked base types):
+
+- [surface](#plugincomposerbarcontext-surface)
+- [pathname](#plugincomposerbarcontext-pathname)
+- [chatId](#plugincomposerbarcontext-chatid)
+- [kind](#plugincomposerbarcontext-kind)
+- [audience](#plugincomposerbarcontext-audience)
+
+### PluginComposerBarContext surface
+
+```ts
+surface: "home" | "draft" | "session";
+```
+
+### PluginComposerBarContext pathname
+
+```ts
+pathname: string;
+```
+
+### PluginComposerBarContext chatId
+
+```ts
+chatId?: string;
+```
+
+### PluginComposerBarContext kind
+
+```ts
+kind?: "teaching" | "practice";
+```
+
+### PluginComposerBarContext audience
+
+The session's stored audience (session surface only).
+
+```ts
+audience?: "solo" | "room";
+```
+
 ## PluginFrontendContext
 
 Public SDK type, exported as `PluginFrontendContext`. Import with `import type`; the SDK has no runtime exports.
@@ -674,6 +763,7 @@ export interface PluginFrontendContext {
     registerSettings(schema: import("./plugin-ui.ts").PluginSettingsSchema): import("./plugin-ui.ts").PluginWidgetHandle<import("./plugin-ui.ts").PluginSettingsSchema>;
     registerSettings(settings: PluginSettingsRegistration): (() => void) | import("./plugin-ui.ts").PluginWidgetHandle<import("./plugin-ui.ts").PluginSettingsSchema>;
     readonly ui: import("./plugin-ui.ts").PluginUi;
+    registerComposerBar(bar: PluginComposerBar): () => void;
     registerCodeBlock(renderer: PluginCodeBlockRenderer): () => void;
     registerToolRenderer(renderer: PluginToolRenderer): () => void;
     registerQuestionRenderer(renderer: PluginQuestionRenderer): () => void;
@@ -701,7 +791,7 @@ export interface PluginFrontendContext {
 }
 ```
 
-**Related types:** [PluginAction](plugins.md#pluginaction), [PluginActionPlacement](plugins.md#pluginactionplacement), [PluginCleanup](plugins.md#plugincleanup), [PluginCodeBlockRenderer](plugins.md#plugincodeblockrenderer), [PluginManifest](plugins.md#pluginmanifest), [PluginNotification](plugins.md#pluginnotification), [PluginProblemRenderer](plugin-problems.md#pluginproblemrenderer), [PluginQuestionRenderer](plugin-questions.md#pluginquestionrenderer), [PluginSettingsRegistration](plugins.md#pluginsettingsregistration), [PluginSettingsSchema](plugin-ui.md#pluginsettingsschema), [PluginSubmissionInterceptor](plugin-submissions.md#pluginsubmissioninterceptor), [PluginToolRenderer](plugins.md#plugintoolrenderer), [PluginUi](plugin-ui.md#pluginui), [PluginView](plugins.md#pluginview), [PluginWidgetHandle](plugin-ui.md#pluginwidgethandle), [ServerEvent](events.md#serverevent).
+**Related types:** [PluginAction](plugins.md#pluginaction), [PluginActionPlacement](plugins.md#pluginactionplacement), [PluginCleanup](plugins.md#plugincleanup), [PluginCodeBlockRenderer](plugins.md#plugincodeblockrenderer), [PluginComposerBar](plugins.md#plugincomposerbar), [PluginManifest](plugins.md#pluginmanifest), [PluginNotification](plugins.md#pluginnotification), [PluginProblemRenderer](plugin-problems.md#pluginproblemrenderer), [PluginQuestionRenderer](plugin-questions.md#pluginquestionrenderer), [PluginSettingsRegistration](plugins.md#pluginsettingsregistration), [PluginSettingsSchema](plugin-ui.md#pluginsettingsschema), [PluginSubmissionInterceptor](plugin-submissions.md#pluginsubmissioninterceptor), [PluginToolRenderer](plugins.md#plugintoolrenderer), [PluginUi](plugin-ui.md#pluginui), [PluginView](plugins.md#pluginview), [PluginWidgetHandle](plugin-ui.md#pluginwidgethandle), [ServerEvent](events.md#serverevent).
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 
@@ -716,6 +806,7 @@ export interface PluginFrontendContext {
 - [refreshSubmissions](#pluginfrontendcontext-refreshsubmissions)
 - [registerSettings](#pluginfrontendcontext-registersettings) — 3 signatures/variants
 - [ui](#pluginfrontendcontext-ui)
+- [registerComposerBar](#pluginfrontendcontext-registercomposerbar)
 - [registerCodeBlock](#pluginfrontendcontext-registercodeblock)
 - [registerToolRenderer](#pluginfrontendcontext-registertoolrenderer)
 - [registerQuestionRenderer](#pluginfrontendcontext-registerquestionrenderer)
@@ -894,6 +985,22 @@ Controlled host widgets/overlays; accessing an unavailable UI host throws.
 ```ts
 readonly ui: import("./plugin-ui.ts").PluginUi;
 ```
+
+### PluginFrontendContext registerComposerBar
+
+Register a control rendered above the composer on home, new-session
+drafts and sessions. One per activation; invalid/duplicate throws.
+Returns unregister, which aborts existing mounts.
+
+```ts
+registerComposerBar(bar: PluginComposerBar): () => void;
+```
+
+| Parameter | Type |
+| --- | --- |
+| `bar` | `PluginComposerBar` |
+
+**Returns:** `() => void`.
 
 ### PluginFrontendContext registerCodeBlock
 

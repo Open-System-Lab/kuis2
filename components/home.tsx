@@ -15,13 +15,14 @@ import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
-import { AudienceSwitch, readStoredSessionAudience, storeSessionAudience } from "@/components/audience-switch";
-import { ModelControl } from "@/components/model-picker";
+import { StatsBar } from "@/components/stats-bar";
+import { PluginComposerBarSlot } from "@/components/plugin-chrome";
+import { readStoredSessionAudience } from "@/components/audience-store";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { PathInput } from "@/components/path-input";
 import { SessionStarter } from "@/components/start-session";
 import { useIsAdmin } from "@/components/admin-context";
-import type { ChatAudience } from "@/src/core";
+import type { TurnUsage } from "@/src/core";
 
 /**
  * Home — the knowledge graph is the main view, full-bleed edge to edge
@@ -99,21 +100,6 @@ export function Home({
 		}
 	}, [dictation.active, controller]);
 
-	/* BELAJAR DENGAN (two-axis model): home is the Diajarkan draft (sidebars
-	 *  pick Teaching/Practice); the toggle writes AUDIENCE only — Mandiri
-	 *  (solo) or Presenter (room) — never kind. */
-	const [audience, setAudienceState] = useState<ChatAudience>("solo");
-	// Persists for the browser session (sessionStorage), so a reload or
-	// return to home keeps the chosen audience; read after mount to avoid
-	// an SSR hydration mismatch.
-	useEffect(() => {
-		const stored = readStoredSessionAudience();
-		if (stored) setAudienceState(stored);
-	}, []);
-	const setAudience = (next: ChatAudience) => {
-		setAudienceState(next);
-		storeSessionAudience(next);
-	};
 	const [practiceProps, setPracticeProps] = useState<{ id: string; name: string; statement: string }[]>([]);
 	const [chainSelectOpen, setChainSelectOpen] = useState(false);
 	// The chain table is CONTROLLED off this id set (the lifted pick).
@@ -161,14 +147,16 @@ export function Home({
 		setBusy(true);
 		setStartError(false);
 		try {
-			// The map context (owner, 2026-10-04): picks in EITHER mode ride
-			// the CREATION as graphContext — the server writes a
+			// The map context (owner, 2026-10-04): picks ride the CREATION
+			// as graphContext — the server writes a
 			// graph-context marker as message[0] (a separate custom message
 			// before the learner's first user message, propositions + the
 			// chains among them); the prompt stays the learner's own words.
 			const target = await starterRef.current.start({
 				title: t,
-				audience,
+				// Audience is written by the presenter-switch plugin; core
+				// reads the chosen value at creation.
+				audience: readStoredSessionAudience() ?? "solo",
 				...(practiceProps.length > 0 ? { graphContext: { propositions: practiceProps } } : {}),
 			}, fetch, JSON.stringify(catalog?.slots.strong));
 			router.push(target);
@@ -226,17 +214,14 @@ export function Home({
 			    px-4) so nothing shifts when a session starts (owner). */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4 narrow:px-2.5">
-					{/* Belajar dengan — the floating Mandiri | Presenter pill above
-					    the composer (never embedded in the composer row). */}
-					<div className="mb-2 flex justify-center">
-						<AudienceSwitch audience={audience} onChange={setAudience} testId="home-audience-switch" />
-					</div>
+					{/* Plugin slot above the composer (original floating-pill spot). */}
+					<PluginComposerBarSlot context={{ surface: "home" }} />
 					{/* The pick bar (owner vision, 2026-10-04): the chain
 					    table's selection is PERSISTENT — picked
-					    propositions show here as a count + Clear; only a
-					    send consumes them. */}
-					<ComposerActions
-						picker={practiceProps.length > 0 && (
+					    propositions show here as a count + Clear; only a send
+					    consumes them. */}
+					    <ComposerActions
+					    picker={practiceProps.length > 0 && (
 							<NodePickerControl
 								count={practiceProps.length}
 								onOpen={() => setChainSelectOpen(true)}
@@ -297,12 +282,6 @@ export function Home({
 						autoFocus
 						className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 					/>
-					{/* Mic + model controls INSIDE the single rounded composer
-					    row (owner composer shot) — no stacked bar below. */}
-					<div data-testid="composer-tools" className="flex min-w-0 shrink-0 items-center gap-1.5 pb-1.5">
-						<DictationBar dictation={dictation} />
-						{isAdmin && <ModelControl />}
-					</div>
 					{/* No tooltip on the start square — the ↵ glyph is the
 					    affordance (owner, subtlety round 2026-09-25). */}
 					<button
@@ -313,7 +292,15 @@ export function Home({
 					>
 						<CornerDownLeftIcon className="size-5" />
 					</button>
-				</form>
+					</form>
+					{/* Same as the chat view's under-composer stats bar (owner) — no
+					    session yet, so the LEFT side renders nothing (wave 7 sweep)
+					    while the RIGHT keeps the strong-slot control (fix wave: the
+					    pills write /api/settings/models). */}
+					<StatsBar
+						dictationSlot={<DictationBar dictation={dictation} />}
+						turns={[] as TurnUsage[]}
+					/>
 				</div>
 			</div>
 

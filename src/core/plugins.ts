@@ -267,6 +267,19 @@ export interface PluginToolRenderProps {
 	background?: PluginBackgroundMeta;
 	signal: AbortSignal;
 }
+/** Host mount above the composer. The plugin owns the control and its state;
+ * the host supplies the container and the current surface context. */
+export interface PluginComposerBarContext {
+	surface: "home" | "draft" | "session";
+	pathname: string;
+	chatId?: string;
+	kind?: "teaching" | "practice";
+	/** The session's stored audience (session surface only). */
+	audience?: "solo" | "room";
+}
+export interface PluginComposerBar {
+	mount(container: HTMLElement, context: PluginComposerBarContext, signal: AbortSignal): void | PluginCleanup | Promise<void | PluginCleanup>;
+}
 export interface PluginToolRenderer {
 	toolName: string;
 	/** Later worker results collapse by default; rich results may opt into a card or unframed shell. */
@@ -316,6 +329,10 @@ export interface PluginFrontendContext {
 	registerSettings(settings: PluginSettingsRegistration): (() => void) | import("./plugin-ui.ts").PluginWidgetHandle<import("./plugin-ui.ts").PluginSettingsSchema>;
 	/** Controlled host widgets/overlays; accessing an unavailable UI host throws. */
 	readonly ui: import("./plugin-ui.ts").PluginUi;
+	/** Register a control rendered above the composer on home, new-session
+	 * drafts and sessions. One per activation; invalid/duplicate throws.
+	 * Returns unregister, which aborts existing mounts. */
+	registerComposerBar(bar: PluginComposerBar): () => void;
 	/** Register a fence-language renderer; reserved/duplicate claims throw. Returns
 	 * unregister, which aborts existing renderer mounts as well as removing the hook. */
 	registerCodeBlock(renderer: PluginCodeBlockRenderer): () => void;

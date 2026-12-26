@@ -4,7 +4,6 @@ import test from "node:test";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { StatsBar } from "../components/stats-bar.tsx";
-import { ModelControl } from "../components/model-picker.tsx";
 import { InteractionLayersProvider, useInteractionLayer } from "../components/interaction-layers.tsx";
 import { SurfaceRegion, usePageSurfaceBoundary } from "../components/plugin-surfaces.tsx";
 import { INTERACTION_LAYER_Z_BASE } from "../components/host-dialog.tsx";
@@ -25,7 +24,7 @@ function SessionStatsFixture({ turns, view }: { turns: TurnUsage[]; view: boolea
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const target = usePageSurfaceBoundary({ active: true, viewKey: "fixture", bodyRef });
 	return <div ref={bodyRef} data-testid="session-body">
-		<div data-testid="native-body"><StatsBar chatId="fixture" turns={turns} contextTokens={42_000} portalHostRef={bodyRef} /><ModelControl chatId="fixture" /></div>
+		<div data-testid="native-body"><StatsBar chatId="fixture" turns={turns} contextTokens={42_000} portalHostRef={bodyRef} /></div>
 		<SurfaceRegion target={target}>{view && <NewerView />}</SurfaceRegion>
 	</div>;
 }
