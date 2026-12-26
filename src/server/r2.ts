@@ -75,7 +75,7 @@ export async function r2Request(
 		"x-amz-date": dateTime,
 	};
 	if (options.contentType) headers["content-type"] = options.contentType;
-	return fetch(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : body });
+	return fetch(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : (body as unknown as BodyInit) });
 }
 
 export async function r2Put(key: string, bytes: Uint8Array, contentType: string): Promise<void> {

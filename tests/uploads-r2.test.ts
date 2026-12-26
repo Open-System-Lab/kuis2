@@ -29,7 +29,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 	}
 	if (method === "GET") {
 		const body = objects.get(url.pathname);
-		return body ? new Response(body, { status: 200 }) : new Response("nope", { status: 404 });
+		return body ? new Response(body as unknown as BodyInit, { status: 200 }) : new Response("nope", { status: 404 });
 	}
 	if (method === "DELETE") {
 		objects.delete(url.pathname);
