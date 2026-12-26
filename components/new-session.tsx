@@ -13,6 +13,7 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
 import { PluginComposerBarSlot } from "@/components/plugin-chrome";
+import { KindSwitch } from "@/components/kind-switch";
 import { readStoredSessionAudience } from "@/components/audience-store";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
@@ -87,6 +88,7 @@ export function DraftShell({
 	onSend,
 	startError = false,
 	setupCta,
+	kindSwitch,
 	mode = "teach",
 	picks = [],
 	onOpenPicker,
@@ -102,6 +104,8 @@ export function DraftShell({
 	 *  created session carries kind:"practice" and the copy changes
 	 *  (the practice agent opens; no probing). */
 	mode?: "teach" | "practice";
+	/** Teach | Practice — the stats-bar leading switch (kind). */
+	kindSwitch?: ReactNode;
 	/** The first-run CTA (fix wave chunk B): the same "Set up your models"
 	 *  affordance home carries, rendered above the draft shell — passed by
 	 *  NewSession, which owns the configured state and the SetupDialog. */
@@ -229,6 +233,7 @@ export function DraftShell({
 										/>
 								</div>
 								<StatsBar
+									leadingSlot={kindSwitch}
 									dictationSlot={<DictationBar dictation={dictation} />}
 									turns={[]}
 								/>
@@ -255,8 +260,9 @@ export function DraftShell({
 	);
 }
 
-export function NewSession({ initialConfigured, mode = "teach", initialAudience }: { initialConfigured: boolean; mode?: "teach" | "practice"; initialAudience?: ChatAudience }) {
+export function NewSession({ initialConfigured, mode: initialMode = "teach", initialAudience }: { initialConfigured: boolean; mode?: "teach" | "practice"; initialAudience?: ChatAudience }) {
 	const router = useRouter();
+	const [mode, setMode] = useState<"teach" | "practice">(initialMode);
 	// The draft's kind comes from the sidebar door (Teaching | Practice); the
 	// audience comes from the presenter-switch plugin (stored) or a query link.
 	const isAdmin = useIsAdmin();
@@ -357,6 +363,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialAudience 
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
+				kindSwitch={<KindSwitch mode={mode} onChange={setMode} testId="new-session-mode-switch" />}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}

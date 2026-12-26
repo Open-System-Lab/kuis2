@@ -135,7 +135,7 @@ export function MinimalHome({
 	return (
 		<div className="relative h-full">
 			{/* The quiet summary — centered, biased up off the composer. */}
-			<div className="pointer-events-none flex h-full items-center justify-center pb-40">
+			<div className="pointer-events-none flex h-full items-center justify-center pb-[max(10rem,var(--home-dock-h,0px))]">
 				<KnowledgeSummary
 					propositions={snapshot?.propositions.length ?? 0}
 					chains={snapshot?.chains.length ?? 0}

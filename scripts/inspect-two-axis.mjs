@@ -185,12 +185,15 @@ for (const c of created.filter((x) => x.audience === "room")) {
 	assert.ok(afterForm(home, "stats-bar"), "home keeps the stats bar below the composer");
 	assert.ok(afterForm(home, "dictation-toggle"), "home mic rides the stats bar row");
 	assert.ok(!insideForm(home, "composer-tools") && !insideForm(home, "dictation-toggle"), "home composer row is input + send only");
-	assert.ok(!home.includes('data-testid="home-mode-switch"') && !home.includes('data-testid="home-audience-switch"'), "no core switch above the composer");
+	assert.ok(afterForm(home, "home-mode-switch"), "home Teach|Practice kind switch rides the stats bar row");
+	assert.ok(home.indexOf('data-testid="home-mode-switch"') < home.indexOf('data-testid="dictation-toggle"'), "kind switch sits left of the mic");
+	assert.ok(!home.includes('data-testid="home-audience-switch"'), "audience control is the plugin, not core");
 	const draft = await (await req("/chat/new?audience=room")).text();
 	assert.ok(afterForm(draft, "stats-bar"), "draft keeps the stats bar below the composer");
 	assert.ok(afterForm(draft, "dictation-toggle"), "draft mic rides the stats bar row");
 	assert.ok(!insideForm(draft, "composer-tools") && !insideForm(draft, "dictation-toggle"), "draft composer row is input + send only");
-	assert.ok(!draft.includes('data-testid="new-session-audience-switch"'), "no core switch on the draft");
+	assert.ok(afterForm(draft, "new-session-mode-switch"), "draft Teach|Practice kind switch rides the stats bar row");
+	assert.ok(!draft.includes('data-testid="new-session-audience-switch"'), "no core audience switch on the draft");
 	const roomChat = created.find((c) => c.key === "teach-room");
 	const chatHtml = await (await req(`/chat/${roomChat.id}`)).text();
 	assert.ok(afterForm(chatHtml, "stats-bar"), "chat keeps the stats bar below the composer");

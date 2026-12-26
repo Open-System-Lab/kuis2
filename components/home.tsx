@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./plugin-surfaces";
 import { CornerDownLeftIcon } from "lucide-react";
+import { KindSwitch } from "@/components/kind-switch";
 import { GraphView } from "@/components/graph-view";
 import { MinimalHome } from "@/components/minimal-home";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -44,7 +45,20 @@ export function Home({
 	const router = useRouter();
 	const pathname = usePathname();
 	const bodyRef = useRef<HTMLDivElement>(null);
+	const dockRef = useRef<HTMLDivElement>(null);
 	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === "/", viewKey: "/", bodyRef });
+	// Reserve the composer dock's height for the graph's empty state so the
+	// plugin composer bar / composer never cover its copy.
+	useEffect(() => {
+		const dock = dockRef.current, body = bodyRef.current;
+		if (!dock || !body) return;
+		const store = () => body.style.setProperty("--home-dock-h", `${Math.ceil(dock.getBoundingClientRect().height)}px`);
+		store();
+		const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(store);
+		observer?.observe(dock);
+		window.addEventListener("resize", store);
+		return () => { observer?.disconnect(); window.removeEventListener("resize", store); };
+	}, []);
 	const chromeStyle = useSurfaceChromeStyle(surfaceTarget);
 	const [folderFilterSlot, setFolderFilterSlot] = useState<HTMLElement | null>(null);
 	const [topic, setTopic] = useState("");
@@ -100,6 +114,9 @@ export function Home({
 		}
 	}, [dictation.active, controller]);
 
+	// Teach | Practice (kind): the bottom-row switch left of Dikte, original
+	// footer control. Audience stays the presenter-switch plugin's pill.
+	const [mode, setMode] = useState<"teach" | "practice">("teach");
 	const [practiceProps, setPracticeProps] = useState<{ id: string; name: string; statement: string }[]>([]);
 	const [chainSelectOpen, setChainSelectOpen] = useState(false);
 	// The chain table is CONTROLLED off this id set (the lifted pick).
@@ -154,6 +171,7 @@ export function Home({
 			// chains among them); the prompt stays the learner's own words.
 			const target = await starterRef.current.start({
 				title: t,
+				...(mode === "practice" ? { kind: "practice" as const } : {}),
 				// Audience is written by the presenter-switch plugin; core
 				// reads the chosen value at creation.
 				audience: readStoredSessionAudience() ?? "solo",
@@ -212,7 +230,7 @@ export function Home({
 			    OVER the graph (no gradient: the graph runs clean under it to the
 			    bottom edge). Matches chat.tsx's DOCK geometry (max-w-[46rem]
 			    px-4) so nothing shifts when a session starts (owner). */}
-			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+			<div ref={dockRef} className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4 narrow:px-2.5">
 					{/* Plugin slot above the composer (original floating-pill spot). */}
 					<PluginComposerBarSlot context={{ surface: "home" }} />
@@ -221,7 +239,7 @@ export function Home({
 					    propositions show here as a count + Clear; only a send
 					    consumes them. */}
 					    <ComposerActions
-					    picker={practiceProps.length > 0 && (
+					    picker={(practiceProps.length > 0 || mode === "practice") && (
 							<NodePickerControl
 								count={practiceProps.length}
 								onOpen={() => setChainSelectOpen(true)}
@@ -278,7 +296,7 @@ export function Home({
 								void start();
 							}
 						}}
-						placeholder="What do you want to learn?"
+						placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
 						autoFocus
 						className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 					/>
@@ -298,6 +316,7 @@ export function Home({
 					    while the RIGHT keeps the strong-slot control (fix wave: the
 					    pills write /api/settings/models). */}
 					<StatsBar
+						leadingSlot={<KindSwitch mode={mode} onChange={setMode} testId="home-mode-switch" />}
 						dictationSlot={<DictationBar dictation={dictation} />}
 						turns={[] as TurnUsage[]}
 					/>
