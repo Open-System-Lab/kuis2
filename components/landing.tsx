@@ -137,7 +137,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 										Agen menanyakan hal yang menjadi dasar topikmu: apa yang sudah kamu tahu, bagaimana kamu menalar, dan di mana pemahamanmu mulai macet.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-[18rem]" />
+								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-sm" />
 							</div>
 							<div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
 								<div className="min-w-0">
@@ -146,7 +146,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 										Dari jawaban itu agen menyusun rencana pelajaran yang bisa dilihat dan diedit presenter sebelum ruang dimulai.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-full max-w-[18rem]" />
+								<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-full max-w-sm" />
 							</div>
 							<div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
 								<div className="min-w-0">
@@ -155,7 +155,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 										AI mengajar satu langkah penalaran demi satu, diikuti pertanyaan singkat; blok Scratch dan rumus tampil langsung di chat.
 									</p>
 								</div>
-								<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-lg" />
+								<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-xl" />
 							</div>
 						</div>
 					</section>
@@ -173,8 +173,8 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 								<Link href="/login" className={`mt-5 ${ctaClass}`}>Mulai gratis</Link>
 							</div>
 							<div className="flex flex-wrap items-start gap-4">
-								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan A–D dengan penggeser keyakinan" className="w-full max-w-xs" />
-								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas" className="w-full max-w-xs" />
+								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan A–D dengan penggeser keyakinan" className="w-full max-w-xs sm:max-w-sm" />
+								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas" className="w-full max-w-xs sm:max-w-sm" />
 							</div>
 						</div>
 					</section>
@@ -200,9 +200,9 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 										Proyek Scratch maupun topik lain. AI membacanya, mengajukan pertanyaan penyelidik ke kelas, lalu menyusun rencana pelajaran yang bisa Anda lihat.
 									</p>
 								</div>
-								<div className="flex flex-wrap items-end gap-4">
-									<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-md" />
-									<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-full max-w-[16rem]" />
+								<div className="flex flex-col gap-4">
+									<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-xl" />
+									<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-full max-w-sm" />
 								</div>
 							</li>
 							<li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
@@ -212,7 +212,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 										Kode 6 karakter. Tanpa akun dan tanpa email — nama panggilan cukup. Pilih A–D, geser seberapa yakin (0–100), tulis alasannya bila mau.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-[18rem]" />
+								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-sm" />
 							</li>
 							<li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
 								<div className="min-w-0">
@@ -221,7 +221,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 										Sebaran jawaban, nama yang memilih tiap opsi, dan rata-rata keyakinan muncul di layar saat jawaban masuk. Setelah reveal, AI menjelaskan jawaban yang dipilih kelas — blok Scratch ikut tampil di chat.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-full max-w-[18rem]" />
+								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-full max-w-sm" />
 							</li>
 						</ol>
 					</section>
