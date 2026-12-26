@@ -41,6 +41,8 @@ interface HostQuestionState {
 
 export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: string }) {
 	const [state, setState] = useState<HostQuestionState | null>(null);
+	const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
+	const [loadError, setLoadError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [collapsed, setCollapsed] = useState(false);
@@ -48,9 +50,19 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 
 	const fetchState = useCallback(async () => {
 		try {
-			const res = await fetch(`/api/room/host?chatId=${encodeURIComponent(chatId)}`, { cache: "no-store" });
-			if (res.ok) setState(await res.json() as HostQuestionState);
-		} catch { /* keep last */ }
+			const res = await fetch(`/api/room/host?chatId=${encodeURIComponent(chatId)}`, { cache: "no-store", credentials: "same-origin" });
+			if (res.ok) {
+				setState(await res.json() as HostQuestionState);
+				setStatus("ok");
+				setLoadError("");
+			} else {
+				setLoadError(`Couldn't load question (${res.status})`);
+				setStatus("error");
+			}
+		} catch {
+			setLoadError("Couldn't load question");
+			setStatus("error");
+		}
 	}, [chatId]);
 
 	useEffect(() => {
@@ -220,8 +232,12 @@ export function HostQuestionDock({ chatId, tool }: { chatId: string; tool: strin
 						</>
 					)}
 				</>
-			) : (
+			) : status === "loading" ? (
 				<p className="text-xs text-muted-foreground">Loading question…</p>
+			) : status === "error" ? (
+				<p role="alert" data-testid="host-question-error" className="text-xs text-destructive">{loadError}</p>
+			) : (
+				<p data-testid="host-question-empty" className="text-xs text-muted-foreground">No pending question</p>
 			)}
 		</div>
 	);

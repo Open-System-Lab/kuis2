@@ -80,6 +80,7 @@ import {	ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, PresentationIc
 } from "lucide-react";
 import type { ChatAudience, PlanBlockData } from "@/src/core";
 import { HostQuestionDock } from "@/components/host-question-dock";
+import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDock } from "./plugin-question-dock";
 import { PluginQuestionPart } from "./plugin-question-part";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
@@ -742,10 +743,11 @@ export function Chat({
 	// A pending question can never precede its phase's seam in the transcript (the teacher's turn
 	// ends at the question call), so the session's current phase IS the
 	// question's phase.
-	// kuis2 host: the host never answers; questions are read-only in the host
-	// session and resolved from the room (guests) via the room panel. No reveal
-	// invitation / reading-thinking field on the host side.
-	const requiresReveal = false;
+	// kuis2 host: in a ROOM session the host never answers; questions are
+	// read-only (HostQuestionDock) and resolved from the room. A solo session
+	// has no room, so it keeps the interactive learner QuestionDock and the
+	// teach-check reveal invitation.
+	const requiresReveal = audienceState !== "room" && (pendingPlugin ? pendingPlugin.variant === "teach" && pendingPlugin.input.type === "check" : pending !== null && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages)));
 
 	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
 	 * thinking while reading the teaching prose, mounted while a check waits
@@ -2194,6 +2196,7 @@ export function Chat({
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
+					audience={audienceState}
 					onPrepareBuiltin={prepareBuiltin}
 					onBuiltinPendingInput={question => { const target = builtinTarget(question); return !!target && !!pluginManager?.hasPendingSubmissionInput(target); }}
 					onPrepareThinking={prepareThinking}
@@ -2542,6 +2545,7 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 export function DockOverlay({
 	viewReader, viewTargets, unavailableOccurrence, statsPortalHostRef,
 	pending,
+	audience = "solo",
 	onPrepareBuiltin, onBuiltinPendingInput, onPrepareThinking, pendingThinkingInput, onPreparePluginQuestion, preparing, preparationStatus,
 	pluginQuestion, pluginDraft, pluginAvailable, pluginReady, onPluginMicAvailable, onPluginSend, onPluginDismiss, unreadablePlugin, reconciliation, onRetrySync,
 	initialQuestionDraft,
@@ -2581,6 +2585,8 @@ export function DockOverlay({
 	/** The local session body, outside the transcript's clipping container. */
 	statsPortalHostRef?: React.RefObject<HTMLElement | null>;
 	pending: ReturnType<typeof pendingQuestionOf>;
+	/** solo keeps the interactive learner dock; room is the read-only host dock. */
+	audience?: ChatAudience;
 	onPrepareBuiltin: PrepareBuiltinSubmission;
 	onBuiltinPendingInput: (question: QuestionData) => boolean;
 	onPrepareThinking: PrepareThinkingSubmission;
@@ -3126,7 +3132,32 @@ export function DockOverlay({
 									{reconciliation === "ready" && <><p role="status" className="text-sm text-muted-foreground">Question unavailable</p><Button type="button" variant="ghost" disabled={!pluginReady} onClick={() => { void finishDictation().then(onPluginDismiss, () => {}); }}>Dismiss question</Button></>}
 								</div>
 							) : pending ? (
-								<HostQuestionDock chatId={chatId} tool={pending.tool} />
+								audience === "room" ? (
+									<HostQuestionDock chatId={chatId} tool={pending.tool} />
+								) : (
+									<QuestionDock
+										viewReader={nativeViewReader}
+										toolName={pending.tool as "quiz" | "probe" | "ask_user_question" | "explain" | "recall"}
+										toolCallId={pending.toolCallId}
+										input={pending.input as never}
+										expanded={expanded}
+										reveal={revealPending}
+										phase={phase}
+										onExpand={expandAndReveal}
+										onSubmit={onSubmitAnswer}
+										onPrepareSubmission={onPrepareBuiltin}
+										hasPendingInput={onBuiltinPendingInput}
+										preparing={preparing}
+										initialDraft={initialQuestionDraft}
+										onSaveDraft={onSaveQuestionDraft}
+										workingRef={workingRef}
+										onEscape={dictationCancel}
+										dictationClaim={!revealPending}
+										compactionRunning={compactionRunning}
+										layoutRequest={layoutRequest}
+										onLayout={setQuestionLayout}
+									/>
+								)
 							) : pluginPractice ? (
 								<PluginProblemDock {...pluginPractice} viewReader={customViewReader} expanded={expanded} onExpand={() => { setExpanded(true); void suppressFoldDuringReveal(); }} />
 							) : practice ? (
