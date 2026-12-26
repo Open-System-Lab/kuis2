@@ -502,7 +502,7 @@ test("unrevealed check finishes reading speech before reveal, then shows disable
 	await act(async () => { f.socket.final("tail"); f.socket.end(); });
 	assert.equal(f.draft.readingThinking, "reading tail"); assert.equal(f.state.reveal, false);
 	await f.render(); assert.equal(f.state.mic, false); assert.ok(document.querySelector('[data-testid="reading-thinking-field"]'));
-	const mic = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("Dikte")); assert.ok(mic); assert.equal(mic.hasAttribute("disabled"), true);
+	const mic = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("Dictation")); assert.ok(mic); assert.equal(mic.hasAttribute("disabled"), true);
 	await f.commandSubmit(); const input = f.state.sent[0]!; if (input.type === "plugin-question-answer") { assert.equal(input.readingThinking, "reading tail"); assert.equal("thinking" in input, false); }
 	assert.deepEqual(f.state.fallback, []);
 });

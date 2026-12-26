@@ -51,18 +51,18 @@ test("allowance: below 2 credits is the wall; capped at 10 minutes and scaled by
 });
 
 test("copy: ID + EN dictation strings and the shared wall text", () => {
-	assert.equal(DICTATION_COPY_ID.control, "Dikte");
+	assert.equal(DICTATION_COPY_ID.control, "Dictation");
 	assert.equal(DICTATION_COPY_ID.recording, "Mendengarkan…");
 	assert.equal(DICTATION_COPY_ID.stop, "Selesai");
 	assert.equal(DICTATION_COPY_ID.cost, "1 menit = 2 kredit");
 	assert.equal(DICTATION_COPY_ID.used(4), "Kredit AI terpakai: 4");
 	assert.equal(DICTATION_COPY_ID.wallTitle, "Kredit Anda habis");
-	assert.equal(DICTATION_COPY_EN.control, "Dictate");
+	assert.equal(DICTATION_COPY_EN.control, "Dictation");
 	assert.equal(DICTATION_COPY_EN.recording, "Listening…");
 	assert.equal(DICTATION_COPY_EN.stop, "Done");
 	assert.equal(DICTATION_COPY_EN.cost, "1 minute = 2 credits");
 	assert.equal(DICTATION_COPY_EN.used(4), "AI credits used: 4");
-	assert.equal(dictationWallText(), "Kredit Anda habis. Isi kredit untuk memakai Dikte.");
+	assert.equal(dictationWallText(), "Kredit Anda habis. Isi kredit untuk memakai Dictation.");
 });
 
 test("charging debits the credit ledger, never the free text meter, and is idempotent per ref", () => {

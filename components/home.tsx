@@ -114,7 +114,7 @@ export function Home({
 		}
 	}, [dictation.active, controller]);
 
-	// Teach | Practice (kind): the bottom-row switch left of Dikte, original
+	// Teach | Practice (kind): the bottom-row switch left of Dictation, original
 	// footer control. Audience stays the presenter-switch plugin's pill.
 	const [mode, setMode] = useState<"teach" | "practice">("teach");
 	const [practiceProps, setPracticeProps] = useState<{ id: string; name: string; statement: string }[]>([]);

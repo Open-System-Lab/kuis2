@@ -21,7 +21,7 @@ export default function PrivasiPage() {
 						Akun presenter: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
 						yang tersimpan di akun Anda.
 					</li>
-					<li>Peserta: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan (diketik atau didikte) peserta.</li>
+					<li>Peserta: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan (diketik atau hasil Dictation) peserta.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
 				<p>
@@ -35,8 +35,8 @@ export default function PrivasiPage() {
 				</p>
 
 				<p>
-					<strong>Dikte suara.</strong> Jika Anda memakai dikte, rekaman suara dikirim ke Deepgram untuk diubah
-					menjadi teks, dan tidak disimpan setelah diproses. Rekaman dapat diproses di luar Indonesia. Hasil dikte
+					<strong>Dictation.</strong> Jika Anda memakai fitur Dictation, rekaman suara dikirim ke Deepgram untuk diubah
+					menjadi teks, dan tidak disimpan setelah diproses. Rekaman dapat diproses di luar Indonesia. Hasil Dictation
 					Anda simpan sebagai teks catatan seperti ketikan biasa.
 				</p>
 

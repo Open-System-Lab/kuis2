@@ -133,7 +133,7 @@ export function isDictationLanguage(value: unknown): value is DictationLanguage 
 export function deepgramListenUrl(language: DictationLanguage): string {
 	// mip_opt_out=true: without it Deepgram retains audio/transcripts to improve
 	// its models; with it they keep them only for the duration of the request
-	// (/privasi "Dikte suara" relies on this flag).
+	// (/privasi "Dictation" relies on this flag).
 	return "wss://api.deepgram.com/v1/listen" +
 		"?model=nova-3&encoding=linear16&sample_rate=16000&channels=1" +
 		"&smart_format=true&punctuate=true&endpointing=300&mip_opt_out=true" +

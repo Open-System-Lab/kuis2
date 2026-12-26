@@ -125,8 +125,8 @@ export function SettingsDialogProvider({
 		if (interactions.getLayer(layerId) && interactions.popTo(layerId) !== "closed") return;
 		interactions.invalidateOpening();
 		setNavigationRequest(request => request + 1);
-		// Provider/model sections are admin-only: non-admins land on Appearance.
-		const adminOnly = section === "keys" || section === "agent";
+		// Provider/model and plugin management are admin-only: non-admins land on Appearance.
+		const adminOnly = section === "keys" || section === "agent" || section === "plugins" || section === "core-plugins" || (section?.startsWith("plugin:") ?? false);
 		setLandOn(section ? (adminOnly && !isAdmin ? "appearance" : section as SectionId) : (isAdmin ? "keys" : "appearance"));
 		setLandOnRow(row ?? null);
 		setShow(true);
@@ -261,18 +261,20 @@ export function SettingsDialogBody({
 	const missingPlugin = activePluginId !== null && !activePlugin && !snapshot.loading;
 	const management = snapshot.plugins.find(plugin => plugin.info.id === activePluginId)?.info.origin === "core" ? "core-plugins" : "plugins";
 	useEffect(() => {
-		if (missingPlugin) setActive(management);
-	}, [missingPlugin, management]);
-	const selected = missingPlugin ? management : active;
+		if (isAdmin && missingPlugin) setActive(management);
+	}, [isAdmin, missingPlugin, management]);
+	const selected = isAdmin ? (missingPlugin ? management : active) : (active === "keys" || active === "agent" || active === "plugins" || active === "core-plugins" || active.startsWith("plugin:") ? "appearance" : active);
 	const navSections: { id: SectionId; label: string; icon?: LucideIcon }[] = [
 		...(isAdmin ? SECTIONS : SECTIONS.filter(s => s.id !== "keys" && s.id !== "agent")),
-		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
-		{ id: "plugins", label: "Community plugins", icon: PuzzleIcon },
-		...enabledPlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
+		...(isAdmin ? [
+			{ id: "core-plugins" as const, label: "Core plugins", icon: PlugIcon },
+			{ id: "plugins" as const, label: "Community plugins", icon: PuzzleIcon },
+			...enabledPlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
+		] : []),
 	];
-	// Provider/model settings are admin-only: a non-admin deep-link never opens them.
+	// Provider/model settings and plugin management are admin-only: a non-admin deep-link never opens them.
 	useEffect(() => {
-		if (!isAdmin && (active === "keys" || active === "agent")) setActive("appearance");
+		if (!isAdmin && (active === "keys" || active === "agent" || active === "plugins" || active === "core-plugins" || active.startsWith("plugin:"))) setActive("appearance");
 	}, [isAdmin, active]);
 
 	// A save may finish after its original dialog closes. Publish its
@@ -495,8 +497,8 @@ export function SettingsDialogBody({
 							{error}
 						</p>
 					)}
-					{selected === "plugins" || selected === "core-plugins" ? <PluginsSection origin={selected === "core-plugins" ? "core" : "community"} onOpenSettings={pluginId => setActive(`plugin:${pluginId}`)} />
-						: activePlugin ? <PluginSettingsPage key={`${activePlugin.info.id}/${activePlugin.info.revision}`} plugin={activePlugin} />
+					{isAdmin && (selected === "plugins" || selected === "core-plugins") ? <PluginsSection origin={selected === "core-plugins" ? "core" : "community"} onOpenSettings={pluginId => setActive(`plugin:${pluginId}`)} />
+						: isAdmin && activePlugin ? <PluginSettingsPage key={`${activePlugin.info.id}/${activePlugin.info.revision}`} plugin={activePlugin} />
 							: activePluginId !== null ? <p role="status" className="px-6 py-5 text-xs text-muted-foreground">Loading plugins…</p>
 								: record === undefined ? (
 						<p className="px-6 py-5 text-xs text-muted-foreground/70">

@@ -346,7 +346,7 @@ test("dictation is credit-only: zero balance answers 402 credit_exhausted withou
 	const body = await res.json() as { code?: string; error?: string; message?: string };
 	assert.equal(res.status, 402);
 	assert.equal(body.code, "credit_exhausted");
-	assert.equal(body.error, "Kredit Anda habis. Isi kredit untuk memakai Dikte.");
+	assert.equal(body.error, "Kredit Anda habis. Isi kredit untuk memakai Dictation.");
 	assert.equal(body.message, body.error);
 });
 
