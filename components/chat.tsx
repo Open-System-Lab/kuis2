@@ -48,6 +48,8 @@ import { useAppearance } from "@/components/settings/appearance";
 import { dockContainerMax, layoutFontKey, questionCardGeometry, rootRem, type QuestionLayout } from "@/components/question-layout";
 import { QueuedSteersBody, type QueuedSteerLine } from "@/components/queued-steers";
 import { DictationBar, finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
+import { useSettingsDialog } from "@/components/settings/settings-dialog";
+import { PresenterPausedNotice, RoomPausedBanner, presenterPluginPaused } from "@/components/presenter-paused";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
@@ -389,7 +391,8 @@ export function Chat({
 	const sessionFindScopeRef = useRef<HTMLDivElement | null>(null);
 	const pathname = usePathname();
 	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === `/chat/${encodeURIComponent(chatId)}`, viewKey: chatId, bodyRef: sessionFindScopeRef });
-	const { manager: pluginManager } = usePlugins();
+	const { manager: pluginManager, snapshot: pluginSnapshot } = usePlugins();
+	const { open: openSettings } = useSettingsDialog();
 	const [, submissionChanged] = useState(0);
 	const [preparationError, setPreparationError] = useState<string>();
 	const [submissionRunner] = useState(() => new PluginSubmissionRunner(() => submissionChanged(n => n + 1)));
@@ -811,6 +814,7 @@ export function Chat({
 	// comes from its own ordinary model control, never today's Strong pin.
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
 	const isAdmin = useIsAdmin();
+	const presenterOff = roomRole !== "guest" && roomRole !== "projector" && presenterPluginPaused(audienceState, pluginSnapshot);
 	const catalogRef = useRef(catalog);
 	catalogRef.current = catalog;
 	const [selectedModel, setSelectedModel] = useState<string | undefined>();
@@ -1887,8 +1891,10 @@ export function Chat({
 					)}
 					{/* Room code/host panel ONLY for audience=room sessions, and
 					    only once a live room row exists (RoomPanel renders
-					    nothing on 404 — no auto-mint). */}
-					{audienceState === "room" && <RoomPanel chatId={chatId} />}
+					    nothing on 404 — no auto-mint). While the presenter
+					    plugin is disabled the join code/participant count is
+					    replaced by the derived paused banner. */}
+					{audienceState === "room" && (presenterOff ? <RoomPausedBanner /> : <RoomPanel chatId={chatId} />)}
 					<TurnCounterPill role={roomRole} usage={turnUsage} credit={turnCredit} />
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
 				</TopBar>
@@ -2224,7 +2230,9 @@ export function Chat({
 					onSubmitThinking={submitThinking}
 					chatId={chatId}
 					onModelChange={recordSelectedModel}
-					composerBar={<PluginComposerBarSlot context={{ surface: "session", chatId, kind: kind === "practice" ? "practice" : "teaching", audience: audienceState }} />}
+					composerBar={presenterOff ? null : <PluginComposerBarSlot context={{ surface: "session", chatId, kind: kind === "practice" ? "practice" : "teaching", audience: audienceState }} />}
+					presenterPaused={presenterOff}
+					presenterPausedNotice={<PresenterPausedNotice isAdmin={isAdmin} onOpenSettings={() => openSettings("plugins")} />}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					requiresReveal={requiresReveal}
@@ -2237,7 +2245,7 @@ export function Chat({
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={setDockReserve}
-					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
+					dictationSlot={presenterOff ? undefined : <DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					setupCta={isAdmin ? (
@@ -2559,6 +2567,8 @@ export function DockOverlay({
 	dictationSlot,
 	onModelChange,
 	composerBar,
+	presenterPaused,
+	presenterPausedNotice,
 	onReserve,
 	plan,
 	onOpenPlan,
@@ -2636,6 +2646,10 @@ export function DockOverlay({
 	dictationSlot?: React.ReactNode;
 	/** Plugin slot above the composer (original floating-pill spot). */
 	composerBar?: React.ReactNode;
+	/** Derived presenter room pause: show the notice in place of the composer
+	 *  and every pending input dock; transcript stays readable. */
+	presenterPaused?: boolean;
+	presenterPausedNotice?: React.ReactNode;
 	/** Esc in a pending question's field stops dictation (the strip is the
 	 *  stats bar's; the stop belongs to the page-owned hook, threaded down). */
 	dictationCancel?: () => void;
@@ -3076,7 +3090,7 @@ export function DockOverlay({
 					    teach-phase check waits — the same cue that collapses it. It
 					    claims dictated speech until the learner reveals the check
 					    (the dock reclaims then). Rides the check answer on submit. */}
-					{(pending || pluginQuestion) && requiresReveal && (
+					{!presenterPaused && (pending || pluginQuestion) && requiresReveal && (
 						<ReadingThinkingField
 							inputRef={readingInputRef}
 							value={readingThinking}
@@ -3104,7 +3118,9 @@ export function DockOverlay({
 							key={mode}
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
-							{pluginQuestion && pluginDraft ? (
+							{presenterPaused ? (
+								presenterPausedNotice
+							) : pluginQuestion && pluginDraft ? (
 								<PluginQuestionDock viewReader={customViewReader} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
 							) : unreadablePlugin ? (
 								<div className="px-4 py-3">
