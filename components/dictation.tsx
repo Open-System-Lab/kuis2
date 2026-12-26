@@ -371,7 +371,7 @@ function DictationBarInner({ dictation, disabled = false }: { dictation: Dictati
 	}, [active]);
 	if (!active) {
 		const label = error && !creditWall ? error : DICTATION_COPY.control;
-		return <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+		return <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
 			<Hint label={error ?? `${DICTATION_COPY.control} · ${DICTATION_COPY.cost}`} action={error ? undefined : "toggle-dictation"} side="top">
 				<button type="button" onClick={() => {
 					if (row) { clearError(); openSettings("keys", row); } else toggle();
