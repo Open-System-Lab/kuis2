@@ -39,3 +39,21 @@ curl -s -o /dev/null -w '%{http_code}\n' https://openmastery.app/login   # 200
 ```
 
 Rollback: `ln -sfn /srv/openmastery/releases/<old-sha> /srv/openmastery/current && systemctl restart openmastery`.
+
+## Autodeploy (pull timer on the VPS)
+
+GitHub-hosted runners cannot reach `46.8.226.197` (the HostVDS security group
+`openmastery-locked` only lets in ebot `168.110.211.212` and tailnet `100.64/10`;
+runners see TCP timeouts on 22/80/443), so the deploy is pulled from the VM:
+
+- `/usr/local/bin/openmastery-autodeploy` follows
+  `https://github.com/Open-System-Lab/openmastery/releases/latest`, extracts the
+  `standalone-<sha>` tag, and runs `/usr/local/bin/openmastery-deploy <sha>` when
+  it differs from `/srv/openmastery/current`.
+- `openmastery-autodeploy.timer` runs it every 60s (oneshot service, journal
+  `openmastery-autodeploy`). A new main push is live within ~1 minute of the
+  standalone workflow publishing its release.
+
+The old workflow step that SSH'd from the runner is gone (it always timed out).
+`VPS_DEPLOY_KEY` and the `deploy` forced-command wrapper remain for manual
+operator deploys over ssh from ebot/tailnet.
