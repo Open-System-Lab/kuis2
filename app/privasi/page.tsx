@@ -18,18 +18,18 @@ export default function PrivasiPage() {
 				<h2 className="pt-2 text-base font-semibold">Data yang kami simpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
 					<li>
-						Akun guru: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
+						Akun pengajar: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
 						yang tersimpan di akun Anda.
 					</li>
 					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan (diketik atau didikte) siswa.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
 				<p>
-					<strong>Lokasi penyimpanan.</strong> Data akun guru, riwayat pelajaran, dan data ruang siswa disimpan di
+					<strong>Lokasi penyimpanan.</strong> Data akun pengajar, riwayat pelajaran, dan data ruang siswa disimpan di
 					server OpenMastery yang berlokasi di Hong Kong.
 				</p>
 				<p>
-					<strong>Masuk dengan Google.</strong> Akun guru dibuat dengan akun Google. Jika Anda masuk dengan Google,
+					<strong>Masuk dengan Google.</strong> Akun pengajar dibuat dengan akun Google. Jika Anda masuk dengan Google,
 					Google mengirimkan nama dan alamat email Anda kepada kami untuk membuat akun. Pemrosesan oleh Google tunduk
 					pada kebijakan privasi Google dan dapat terjadi di luar Indonesia. Data siswa tidak dikirim ke Google.
 				</p>
@@ -53,7 +53,7 @@ export default function PrivasiPage() {
 				<h2 className="pt-2 text-base font-semibold">Berapa lama disimpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
 					<li>Data jawaban siswa: dihapus otomatis 24 jam setelah aktivitas terakhir ruang.</li>
-					<li>Riwayat pelajaran guru: disimpan selama akun aktif.</li>
+					<li>Riwayat pelajaran pengajar: disimpan selama akun aktif.</li>
 					<li>Akun: disimpan sampai Anda menghapusnya.</li>
 				</ul>
 
@@ -65,7 +65,7 @@ export default function PrivasiPage() {
 
 				<h2 className="pt-2 text-base font-semibold">Siswa di bawah umur</h2>
 				<p>
-					Siswa tidak membuat akun. Guru yang menjalankan ruang memastikan siswa hanya memasukkan nama panggilan, bukan
+					Siswa tidak membuat akun. Pengajar yang menjalankan ruang memastikan siswa hanya memasukkan nama panggilan, bukan
 					nama lengkap.
 				</p>
 
