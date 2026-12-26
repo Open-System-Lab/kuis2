@@ -690,13 +690,16 @@ export function revealQuestion(code: string, questionId?: number):
 /**
  * The learner-facing label for a guest INSIDE THE HOST CHAT RECORD. The ll
  * chat is the host's long-lived transcript and is not room-scoped storage:
- * it gets an anonymous ordinal ("Siswa 1") and no guest name or guest
+ * it gets an anonymous ordinal ("Peserta 1") and no guest name or guest
  * thinking. Names + thinking stay in rooms.db, which the 24 h sweep deletes.
  * Once resolved, rejoin order in listGuests() is stable, so the label matches
  * the pick summary for the whole room.
  */
+/** Instruction appended to every room-answer summary fed to the model: labels
+ * only, no nicknames, no invented names (the /privasi promise). */
+const ROOM_LABELS_NOTE = " Refer to participants only by these labels (Peserta 1, Peserta 2, …); never repeat nicknames and never invent names.";
 export function guestLabels(code: string): Map<string, string> {
-	return new Map(listGuests(code).map((g, i) => [g.id, `Siswa ${i + 1}`]));
+	return new Map(listGuests(code).map((g, i) => [g.id, `Peserta ${i + 1}`]));
 }
 
 export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], labels: Map<string, string>): Record<string, unknown> {
@@ -716,7 +719,7 @@ export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], l
 		const textCounts = new Map<string, number>();
 		for (const t of texts) textCounts.set(t, (textCounts.get(t) ?? 0) + 1);
 		const topText = [...textCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
-		const summary = `Room answers (${answers.length} siswa): ${answers.map((a, i) => `${labels.get(a.guest_id) ?? `Siswa ${i + 1}`}: ${a.text ?? "(no text)"}`).join("; ")}` + (meanConfidence !== undefined ? ` (mean confidence ${meanConfidence}%)` : "");
+		const summary = `Room answers (${answers.length} peserta): ${answers.map((a, i) => `${labels.get(a.guest_id) ?? `Peserta ${i + 1}`}: ${a.text ?? "(no text)"}`).join("; ")}` + (meanConfidence !== undefined ? ` (mean confidence ${meanConfidence}%)` : "") + ROOM_LABELS_NOTE;
 		return {
 			kind: q.payload.kind,
 			tool: q.payload.tool,
@@ -754,12 +757,12 @@ export function buildRoomAggregateAnswer(q: QuestionRow, answers: AnswerRow[], l
 		? selected.length === correctIndices.length && selected.every((s) => correctIndices.includes(s.index))
 		: undefined;
 	const pickSummary = options.map((o) => {
-		const pickers = answers.filter((a) => a.letters.includes(o.letter)).map((a) => labels.get(a.guest_id) ?? "Siswa");
+		const pickers = answers.filter((a) => a.letters.includes(o.letter)).map((a) => labels.get(a.guest_id) ?? "Peserta");
 		return `${o.letter}: ${counts.get(o.letter) ?? 0}${pickers.length ? ` (${pickers.join(", ")})` : ""}`;
 	}).join(" · ");
 	// No guest names, no guest thinking: those live only in the room DB.
-	const thinking = `Room answers (${answers.length} siswa): ${pickSummary}.` +
-		(meanConfidence !== undefined ? ` Mean confidence ${meanConfidence}%.` : "");
+	const thinking = `Room answers (${answers.length} peserta): ${pickSummary}.` +
+		(meanConfidence !== undefined ? ` Mean confidence ${meanConfidence}%.` : "") + ROOM_LABELS_NOTE;
 	return {
 		kind: q.payload.kind,
 		tool: q.payload.tool,

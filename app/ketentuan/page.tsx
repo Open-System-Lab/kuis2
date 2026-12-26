@@ -16,13 +16,13 @@ export default function KetentuanPage() {
 				</p>
 
 				<p>
-					<strong>Akun.</strong> Akun pengajar hanya untuk pengguna berusia 18 tahun ke atas dengan akun Google yang valid.
+					<strong>Akun.</strong> Akun presenter hanya untuk pengguna berusia 18 tahun ke atas dengan akun Google yang valid.
 					Satu akun untuk satu orang.
 				</p>
 
 				<p>
-					<strong>Pemakaian.</strong> Saat menjalankan ruang kelas, masukkan hanya nama panggilan siswa. Jangan
-					memasukkan data pribadi sensitif atau data siswa lain tanpa izin. Jangan menyalin, menjual, atau menyewakan
+					<strong>Pemakaian.</strong> Saat menjalankan ruang kelas, masukkan hanya nama panggilan peserta. Jangan
+					memasukkan data pribadi sensitif atau data peserta lain tanpa izin. Jangan menyalin, menjual, atau menyewakan
 					akses layanan.
 				</p>
 
@@ -32,7 +32,7 @@ export default function KetentuanPage() {
 				</p>
 
 				<p>
-					<strong>Konten.</strong> Pengajar memiliki isi pelajaran yang dibuatnya. Kami hanya memprosesnya untuk menjalankan
+					<strong>Konten.</strong> Presenter memiliki isi pelajaran yang dibuatnya. Kami hanya memprosesnya untuk menjalankan
 					layanan.
 				</p>
 

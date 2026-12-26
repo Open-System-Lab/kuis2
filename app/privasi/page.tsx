@@ -18,20 +18,20 @@ export default function PrivasiPage() {
 				<h2 className="pt-2 text-base font-semibold">Data yang kami simpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
 					<li>
-						Akun pengajar: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
+						Akun presenter: email, nama (jika masuk dengan Google), dan riwayat pelajaran — pertanyaan serta penjelasan
 						yang tersimpan di akun Anda.
 					</li>
-					<li>Siswa: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan (diketik atau didikte) siswa.</li>
+					<li>Peserta: tanpa akun dan tanpa email. Nama panggilan, jawaban, tingkat keyakinan, dan catatan (diketik atau didikte) peserta.</li>
 					<li>Pembayaran: belum ada pembayaran.</li>
 				</ul>
 				<p>
-					<strong>Lokasi penyimpanan.</strong> Data akun pengajar, riwayat pelajaran, dan data ruang siswa disimpan di
+					<strong>Lokasi penyimpanan.</strong> Data akun presenter, riwayat pelajaran, dan data ruang peserta disimpan di
 					server OpenMastery yang berlokasi di Hong Kong.
 				</p>
 				<p>
-					<strong>Masuk dengan Google.</strong> Akun pengajar dibuat dengan akun Google. Jika Anda masuk dengan Google,
+					<strong>Masuk dengan Google.</strong> Akun presenter dibuat dengan akun Google. Jika Anda masuk dengan Google,
 					Google mengirimkan nama dan alamat email Anda kepada kami untuk membuat akun. Pemrosesan oleh Google tunduk
-					pada kebijakan privasi Google dan dapat terjadi di luar Indonesia. Data siswa tidak dikirim ke Google.
+					pada kebijakan privasi Google dan dapat terjadi di luar Indonesia. Data peserta tidak dikirim ke Google.
 				</p>
 
 				<p>
@@ -43,7 +43,7 @@ export default function PrivasiPage() {
 				<h2 className="pt-2 text-base font-semibold">Cara data dipakai</h2>
 				<ul className="list-disc space-y-1 pl-5">
 					<li>
-						Menjalankan sesi: nama panggilan, jawaban, dan catatan siswa dikirim ke penyedia model AI untuk diproses
+						Menjalankan sesi: nama panggilan, jawaban, dan catatan peserta dikirim ke penyedia model AI untuk diproses
 						saat sesi berjalan.
 					</li>
 					<li>Data tidak dijual dan tidak dipakai untuk iklan.</li>
@@ -52,8 +52,8 @@ export default function PrivasiPage() {
 
 				<h2 className="pt-2 text-base font-semibold">Berapa lama disimpan</h2>
 				<ul className="list-disc space-y-1 pl-5">
-					<li>Data jawaban siswa: dihapus otomatis 24 jam setelah aktivitas terakhir ruang.</li>
-					<li>Riwayat pelajaran pengajar: disimpan selama akun aktif.</li>
+					<li>Data jawaban peserta: dihapus otomatis 24 jam setelah aktivitas terakhir ruang.</li>
+					<li>Riwayat pelajaran presenter: disimpan selama akun aktif.</li>
 					<li>Akun: disimpan sampai Anda menghapusnya.</li>
 				</ul>
 
@@ -63,9 +63,9 @@ export default function PrivasiPage() {
 					me@fitrafep.com; kami menjawab dalam 7 hari kerja.
 				</p>
 
-				<h2 className="pt-2 text-base font-semibold">Siswa di bawah umur</h2>
+				<h2 className="pt-2 text-base font-semibold">Peserta di bawah umur</h2>
 				<p>
-					Siswa tidak membuat akun. Pengajar yang menjalankan ruang memastikan siswa hanya memasukkan nama panggilan, bukan
+					Peserta tidak membuat akun. Presenter yang menjalankan ruang memastikan peserta hanya memasukkan nama panggilan, bukan
 					nama lengkap.
 				</p>
 

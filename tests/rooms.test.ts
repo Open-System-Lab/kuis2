@@ -205,17 +205,18 @@ test("room aggregate answer is the majority guest pick, not a host answer", () =
 		{ question_id: q.id, guest_id: "g2", letters: [wrong], text: null, confidence: 30, thinking: "wrong", created_at: 2 },
 		{ question_id: q.id, guest_id: "g3", letters: [correct], text: null, confidence: 60, thinking: "right too", created_at: 3 },
 	];
-	const agg: any = rooms.buildRoomAggregateAnswer(q, answers as any, new Map([["g1", "Siswa 1"], ["g2", "Siswa 2"], ["g3", "Siswa 3"]]));
+	const agg: any = rooms.buildRoomAggregateAnswer(q, answers as any, new Map([["g1", "Peserta 1"], ["g2", "Peserta 2"], ["g3", "Peserta 3"]]));
 	assert.equal(agg.answers.length, 1);
 	const chosen = q.payload.options.find((o: any) => o.letter === correct);
 	assert.equal(agg.answers[0].value, chosen.value);
 	assert.equal(agg.confidence, 60);
 	assert.equal(agg.correct, true);
 	assert.equal(agg.roomId, code, "transcript entry is stamped with its room");
-	assert.ok(String(agg.thinking).includes("Siswa 1"));
-	assert.ok(String(agg.thinking).includes("Siswa 2"));
+	assert.ok(String(agg.thinking).includes("Peserta 1"));
+	assert.ok(String(agg.thinking).includes("Peserta 2"));
 	assert.ok(!String(agg.thinking).includes("Sari"), "no guest name in the chat transcript");
 	assert.ok(!String(agg.thinking).includes("Guest thinking"), "no guest thinking in the chat transcript");
+	assert.ok(String(agg.thinking).includes("never repeat nicknames"), "prompt tells the model to keep the Peserta labels");
 });
 
 test("a newer pending question call replaces the active room question", () => {

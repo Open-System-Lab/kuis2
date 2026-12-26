@@ -24,8 +24,8 @@ export default function LoginPage() {
 			<div className="mx-auto grid min-h-dvh w-full max-w-6xl grid-cols-1 gap-12 p-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center lg:gap-16">
 				<div className="m-auto flex w-full max-w-sm flex-col items-center">
 					<div id="masuk" className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
-						<h1 className="font-title text-2xl tracking-tight">OpenMastery host</h1>
-						<p className="mt-1 text-sm text-muted-foreground">Sign in to your host account. Guests join with a room code.</p>
+						<h1 className="font-title text-2xl tracking-tight">Masuk ke OpenMastery</h1>
+						<p className="mt-1 text-sm text-muted-foreground">Masuk sebagai presenter. Peserta bergabung dengan kode ruang.</p>
 						<p className="mt-3 text-sm text-muted-foreground">{FREE_PLAN_COPY}</p>
 						<GoogleSignInButton
 							label="Masuk dengan Google"
@@ -90,7 +90,7 @@ function ProofPanel() {
 					/>
 				</div>
 			</div>
-			<p className="mt-5 w-full pl-10 text-center text-sm text-muted-foreground">Dua klip live dari satu ruang — layar pengajar, HP siswa.</p>
+			<p className="mt-5 w-full pl-10 text-center text-sm text-muted-foreground">Dua klip live dari satu ruang — layar presenter, HP peserta.</p>
 		</aside>
 	);
 }
@@ -109,43 +109,44 @@ function LandingSections() {
 			<section>
 				<h2 className={h2Class}>Masalahnya</h2>
 				<p className="mt-3 max-w-2xl text-muted-foreground">
-					Di kelas, yang menjawab biasanya orang yang sama. Sisanya diam — belum tentu tidak paham, belum tentu paham. Pengajar tidak bisa melihat bedanya tanpa menebak.
+					Di kelas, yang menjawab biasanya orang yang sama. Sisanya diam — belum tentu tidak paham, belum tentu paham. Presenter tidak bisa melihat bedanya tanpa menebak.
 				</p>
 			</section>
 
 			<section id="cara-kerja">
-				<h2 className={h2Class}>Ruang kelas live</h2>
-				<p className="mt-3 text-muted-foreground">Tiga langkah. Satu kelas. Tanpa aplikasi untuk siswa.</p>
+				<h2 className={h2Class}>Mode presenter</h2>
+				<p className="mt-3 text-muted-foreground">Mengajar sekelas — pertanyaan ke HP peserta, jawaban di layar Anda.</p>
+				<p className="mt-2 text-muted-foreground">Tiga langkah. Satu kelas. Tanpa aplikasi untuk peserta.</p>
 				<ol className="mt-6 space-y-4">
 					<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
 						<div className="flex-1">
-							<h3 className="font-medium text-foreground">1. Pengajar tempel brief.</h3>
+							<h3 className="font-medium text-foreground">1. Presenter tempel brief.</h3>
 							<p className="mt-1 text-muted-foreground">
 								Proyek Scratch maupun topik lain. AI membacanya, mengajukan pertanyaan penyelidik ke kelas, lalu menyusun rencana pelajaran yang bisa Anda lihat.
 							</p>
 						</div>
 						<div className="flex shrink-0 flex-wrap items-start gap-3">
 							<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-xs" />
-							<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar pengajar" className="w-24 sm:w-28" />
+							<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-24 sm:w-28" />
 						</div>
 					</li>
 					<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
 						<div className="flex-1">
-							<h3 className="font-medium text-foreground">2. Siswa menjawab di HP.</h3>
+							<h3 className="font-medium text-foreground">2. Peserta menjawab di HP.</h3>
 							<p className="mt-1 text-muted-foreground">
 								Kode 6 karakter. Tanpa akun dan tanpa email — nama panggilan cukup. Pilih A–D, geser seberapa yakin (0–100), tulis alasannya bila mau.
 							</p>
 						</div>
-						<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP siswa" className="w-36 shrink-0 sm:w-40" />
+						<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-36 shrink-0 sm:w-40" />
 					</li>
 					<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
 						<div className="flex-1">
-							<h3 className="font-medium text-foreground">3. Pengajar melihat kelasnya.</h3>
+							<h3 className="font-medium text-foreground">3. Presenter melihat kelasnya.</h3>
 							<p className="mt-1 text-muted-foreground">
 								Sebaran jawaban, nama yang memilih tiap opsi, dan rata-rata keyakinan muncul di layar saat jawaban masuk. Setelah reveal, AI menjelaskan jawaban yang dipilih kelas — blok Scratch ikut tampil di chat.
 							</p>
 						</div>
-						<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP siswa" className="w-36 shrink-0 sm:w-40" />
+						<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-36 shrink-0 sm:w-40" />
 					</li>
 				</ol>
 			</section>
@@ -165,9 +166,9 @@ function LandingSections() {
 
 			<section id="privasi">
 				<h2 className={h2Class}>Privasi</h2>
-				<p className="mt-3 max-w-2xl text-muted-foreground">Siswa tanpa akun dan tanpa email; nama cukup panggilan.</p>
+				<p className="mt-3 max-w-2xl text-muted-foreground">Peserta tanpa akun dan tanpa email; nama cukup panggilan.</p>
 				<p className="mt-2 max-w-2xl text-muted-foreground">
-					Data jawaban siswa dihapus otomatis 24 jam setelah aktivitas terakhir ruang. Pertanyaan dan penjelasan pelajaran tetap di riwayat pengajar selama akun aktif. Data ruang tidak dibagikan ke layanan penyimpanan pihak ketiga; data siswa tidak dikirim ke Google.
+					Data jawaban peserta dihapus otomatis 24 jam setelah aktivitas terakhir ruang. Pertanyaan dan penjelasan pelajaran tetap di riwayat presenter selama akun aktif. Data ruang tidak dibagikan ke layanan penyimpanan pihak ketiga; data peserta tidak dikirim ke Google.
 				</p>
 				<p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
 					<a href="/privasi" className="underline underline-offset-2">Privasi</a>

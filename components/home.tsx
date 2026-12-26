@@ -231,7 +231,7 @@ export function Home({
 			    px-4) so nothing shifts when a session starts (owner). */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4 narrow:px-2.5">
-					{/* Mode switch: Belajar mandiri (practice) | Ruang kelas live (teach) — visible above the composer. */}
+					{/* Mode switch: Belajar mandiri (practice) | Mode presenter (teach) — visible above the composer. */}
 					<div className="mb-2 flex justify-center">
 						<div role="group" aria-label="Mode" data-testid="home-mode-switch" className="inline-flex items-center gap-1 rounded-full border border-border bg-card/95 p-1 shadow-lg backdrop-blur">
 							{(["practice", "teach"] as const).map((m) => (
@@ -249,7 +249,7 @@ export function Home({
 									}
 								>
 									{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3.5" /> : <PresentationIcon aria-hidden="true" className="size-3.5" />}
-									{m === "practice" ? "Belajar mandiri" : "Ruang kelas live"}
+									{m === "practice" ? "Belajar mandiri" : "Mode presenter"}
 								</button>
 							))}
 						</div>

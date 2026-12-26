@@ -1,6 +1,6 @@
 "use client";
 
-/** Belajar mandiri (practice) | Ruang kelas live (teach): the one mode switch.
+/** Belajar mandiri (practice) | Mode presenter (teach): the one mode switch.
  * Shared by the home screen, the new-session draft and the chat header so the
  * three surfaces can never drift. The choice persists in sessionStorage so a
  * reload or a return to a new session keeps it. */
@@ -50,7 +50,7 @@ export function ModeSwitch({
 					}
 				>
 					{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3.5" /> : <PresentationIcon aria-hidden="true" className="size-3.5" />}
-					{m === "practice" ? "Belajar mandiri" : "Ruang kelas live"}
+					{m === "practice" ? "Belajar mandiri" : "Mode presenter"}
 				</button>
 			))}
 		</div>
