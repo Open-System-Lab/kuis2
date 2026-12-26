@@ -33,9 +33,9 @@ const FLOW = [
  * OpenMastery's own Indonesian words and product stills. */
 export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) {
 	return (
-		<div className="min-h-dvh bg-background text-foreground">
+		<div className="min-h-dvh w-full bg-background text-foreground">
 			<header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
-				<div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-6">
+				<div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-6">
 					<Link href="/" className="font-title text-lg lowercase tracking-tight">openmastery</Link>
 					<nav className="flex items-center gap-4 text-sm text-muted-foreground sm:gap-6">
 						<a href="#cara-kerja" className="hover:text-foreground">Cara kerja</a>
@@ -46,8 +46,8 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 			</header>
 
 			<main className="mx-auto w-full max-w-5xl px-5 pb-16 sm:px-6">
-				<section className="flex flex-col gap-8 py-12 sm:py-16 lg:flex-row lg:items-center lg:gap-12">
-					<div className="min-w-0 flex-1">
+				<section className="grid grid-cols-1 items-center gap-10 py-12 sm:py-16 lg:grid-cols-2 lg:gap-12">
+					<div className="min-w-0">
 						<p className="text-xs uppercase tracking-widest text-muted-foreground">Kelas &amp; belajar mandiri · Antarmuka Bahasa Indonesia</p>
 						<h1 className="mt-3 font-title text-4xl leading-tight tracking-tight sm:text-5xl">
 							Belajar sampai paham, bukan sekadar selesai.
@@ -61,9 +61,9 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 						</div>
 						<p className="mt-3 text-xs text-muted-foreground">{FREE_PLAN_COPY}</p>
 					</div>
-					<div className="min-w-0 flex-1">
-						<div className="relative w-full pb-14 pl-8">
-							<div aria-hidden="true" className="overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+					<div className="min-w-0 w-full">
+						<div className="relative w-full pb-12">
+							<div aria-hidden="true" className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
 								<div className="flex h-7 items-center gap-1.5 border-b border-border px-3">
 									<span className="size-2 rounded-full bg-muted-foreground/40" />
 									<span className="size-2 rounded-full bg-muted-foreground/40" />
@@ -81,7 +81,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 								/>
 								<img src="/proof/openmastery-live-host-poster.webp" alt="" className="hidden aspect-video w-full object-cover motion-reduce:block" />
 							</div>
-							<div aria-hidden="true" className="absolute bottom-0 left-0 w-28 overflow-hidden rounded-3xl border-4 border-card bg-card shadow-2xl ring-1 ring-border">
+							<div aria-hidden="true" className="absolute bottom-0 left-0 w-32 overflow-hidden rounded-3xl border-4 border-card bg-card shadow-2xl ring-1 ring-border sm:w-36">
 								<video
 									className="aspect-[390/844] w-full object-cover motion-reduce:hidden"
 									src="/proof/openmastery-live-phone.mp4"
@@ -100,14 +100,13 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 				</section>
 
 				<section aria-label="Alur belajar" className="border-y border-border py-8">
-					<ol className="flex flex-wrap items-stretch gap-2 text-sm">
-						{FLOW.map(([n, title, line], i) => (
-							<li key={n} className="flex min-w-0 items-center gap-2">
-								<div className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2">
+					<ol className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+						{FLOW.map(([n, title, line]) => (
+							<li key={n} className="min-w-0">
+								<div className="h-full min-w-0 rounded-lg border border-border bg-card px-3 py-2">
 									<p className="font-medium text-foreground"><span className="mr-1 font-title text-muted-foreground" aria-hidden="true">{n}.</span>{title}</p>
 									<p className="mt-0.5 text-xs text-muted-foreground">{line}</p>
 								</div>
-								{i < FLOW.length - 1 && <span aria-hidden="true" className="text-muted-foreground">→</span>}
 							</li>
 						))}
 					</ol>
