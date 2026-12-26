@@ -1,5 +1,5 @@
-import { requestHostId, hostRequired } from "@/src/server/host-access.ts";
-import { createUpload, MAX_UPLOAD_BYTES, UploadError, sanitizeUploadName, uploadPath } from "@/src/server/uploads.ts";
+import { requestHostId, hostRequired } from "@/src/server";
+import { createUpload, MAX_UPLOAD_BYTES, UploadError, sanitizeUploadName, uploadPath } from "@/src/server";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 

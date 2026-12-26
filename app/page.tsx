@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { Home } from "@/components/home";
 import { Landing } from "@/components/landing";
-import { hostIdFromCookieHeader, readHostSettings, readSettingsRecord } from "@/src/server";
+import { dokuConfig, dokuReady, hostIdFromCookieHeader, readHostSettings, readSettingsRecord } from "@/src/server";
 import { resolveSettings, slotsConfigured } from "@/src/core";
 
 // Dynamic: the configured state is server-rendered into the page (the
@@ -14,7 +14,7 @@ export default async function HomePage() {
 	const hostId = hostIdFromCookieHeader(cookie);
 	// Logged-out visitors get the public landing (/ is public in isPublicPath);
 	// a valid host cookie still renders the app exactly as before.
-	if (!hostId) return <Landing />;
+	if (!hostId) return <Landing checkoutReady={dokuReady(dokuConfig())} />;
 	// First-run gate (model-slots wave): chats cannot start until the user
 	// has picked all three slots — the dock shows the CTA while the raw
 	// record's models section lacks any slot pin.

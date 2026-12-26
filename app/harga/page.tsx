@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { LegalFooter } from "@/components/legal-footer";
 import { PricingList } from "@/components/pricing-list";
-import { hostIdFromCookieHeader } from "@/src/server";
+import { dokuConfig, dokuReady, hostIdFromCookieHeader } from "@/src/server";
 
 export const metadata: Metadata = { title: "Paket — OpenMastery" };
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function HargaPage() {
 				Kredit prabayar untuk balasan AI dan Dictation. Kuota gratis mingguan tetap berlaku tanpa membeli paket.
 			</p>
 			<div className="mt-6 max-w-2xl">
-				<PricingList authed={authed} />
+				<PricingList authed={authed} checkoutReady={dokuReady(dokuConfig())} />
 			</div>
 			<p className="mt-6 text-xs text-muted-foreground">
 				<a href="/#cara-kerja" className="underline underline-offset-2">Cara kerja</a> · <a href="/privasi" className="underline underline-offset-2">Privasi</a> · <a href="/ketentuan" className="underline underline-offset-2">Ketentuan</a>

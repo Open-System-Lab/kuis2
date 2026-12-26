@@ -42,7 +42,7 @@ describe("public landing + pricing list", () => {
 
 	it("page.tsx renders landing logged-out and Home only with a host cookie", () => {
 		const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-		assert.match(page, /if \(!hostId\) return <Landing \/>/);
+		assert.match(page, /if \(!hostId\) return <Landing /);
 		assert.match(page, /<Home /);
 	});
 });

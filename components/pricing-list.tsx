@@ -1,14 +1,13 @@
 import { CheckoutButton } from "@/components/price-table";
 import { PLANS, PRICE_TABLE_COPY } from "@/src/core";
-import { dokuConfig, dokuReady } from "@/src/server/billing";
 
 /** Server-rendered prepaid credit-pack list (src/core/plans.ts is the one
  * source: Gratis / Paket 100 / Paket 300 / Paket 700, no Sekolah tier).
  * The list always renders; only the checkout CTA is gated on DOKU config
- * (disabled + "Checkout belum aktif"). Logged-out visitors go to /login. */
-export function PricingList({ authed = false }: { authed?: boolean }) {
+ * (checkoutReady prop, computed by the server page; disabled + "Checkout
+ * belum aktif"). Logged-out visitors go to /login. */
+export function PricingList({ authed = false, checkoutReady = false }: { authed?: boolean; checkoutReady?: boolean }) {
 	const copy = PRICE_TABLE_COPY;
-	const checkoutReady = dokuReady(dokuConfig());
 	return (
 		<div className="rounded-xl border border-border bg-card p-6 shadow-lg">
 			<div className="flex flex-wrap items-baseline justify-between gap-2">

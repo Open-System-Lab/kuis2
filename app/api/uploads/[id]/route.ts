@@ -1,5 +1,5 @@
-import { notFound, requestHostId, hostRequired } from "@/src/server/host-access.ts";
-import { getUploadForHost, readUploadBytes } from "@/src/server/uploads.ts";
+import { notFound, requestHostId, hostRequired } from "@/src/server";
+import { getUploadForHost, readUploadBytes } from "@/src/server";
 
 /** Download an upload — only the owning host; another host's id is 404. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {

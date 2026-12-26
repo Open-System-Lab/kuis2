@@ -31,7 +31,7 @@ const FLOW = [
  * it when no host cookie is present). Section order borrowed from
  * learnharness.ai (promise → idea → teaching → practice → graph → terms), in
  * OpenMastery's own Indonesian words and product stills. */
-export function Landing() {
+export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) {
 	return (
 		<div className="min-h-dvh bg-background text-foreground">
 			<header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
@@ -246,7 +246,7 @@ export function Landing() {
 							Paket kredit prabayar, sekali bayar lewat QRIS. <Link href="/harga" className="underline underline-offset-2">Halaman paket</Link>.
 						</p>
 						<div className="mt-5 max-w-2xl">
-							<PricingList />
+							<PricingList checkoutReady={checkoutReady} />
 						</div>
 					</section>
 

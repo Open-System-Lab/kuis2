@@ -79,3 +79,4 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 export * from "./admin.ts";
 export * from "./google-oauth.ts";
 export * from "./room-auth.ts";
+export * from "./uploads.ts";
