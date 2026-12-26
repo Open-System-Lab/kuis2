@@ -51,7 +51,7 @@ export function PricingList({ authed = false, checkoutReady = false }: { authed?
 						href="/login?next=%2Fharga"
 						className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
 					>
-						Masuk dengan Google untuk isi kredit
+						Masuk dengan Google untuk membeli paket kredit
 					</a>
 				)}
 			</div>

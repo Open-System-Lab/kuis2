@@ -120,7 +120,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 							Di kelas, yang menjawab biasanya orang yang sama. Sisanya diam — belum tentu tidak paham, belum tentu paham. Presenter tidak bisa melihat bedanya tanpa menebak.
 						</p>
 						<p className="mt-3 max-w-2xl text-muted-foreground">
-							Penjelasan yang baik dan soal yang tepat bergantung pada apa yang sudah dipahami. Agen memeriksa pemahaman awal, menyusun jalur menuju tujuanmu, lalu menyesuaikan pengajaran dan latihan. Tujuannya bukan menghilangkan usaha belajar, melainkan mengarahkannya ke bagian yang benar-benar melatih pemahaman.
+							Agen memakai jawabanmu untuk memilih titik mulai, urutan bahan, dan tingkat soal — bukan menebak dari judul topik. Usaha belajarnya tetap milikmu; yang dihemat hanya waktu di bagian yang sudah kamu kuasai.
 						</p>
 					</section>
 
@@ -134,7 +134,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 								<div className="min-w-0">
 									<p className="font-medium text-foreground"><span className="mr-2 font-title text-muted-foreground" aria-hidden="true">i)</span>Penyelidik</p>
 									<p className="mt-1 text-muted-foreground">
-										Agen menanyakan hal yang menjadi dasar topikmu: apa yang sudah kamu tahu, bagaimana kamu menalar, dan di mana pemahamanmu mulai macet.
+										Sebelum mengajar, agen bertanya soal topikmu: bagian mana yang sudah kamu kuasai, bagaimana kamu menjelaskannya, dan di langkah mana kamu berhenti.
 									</p>
 								</div>
 								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-sm" />
@@ -236,7 +236,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 					<section id="materi" className="scroll-mt-16">
 						<SectionHead num="VI.">Materi</SectionHead>
 						<p className="mt-4 max-w-2xl text-base text-muted-foreground">
-							<strong className="font-medium text-foreground">Unggah materi</strong> — kirim PDF, dokumen Office/OpenDocument, teks/Markdown/CSV/JSON, gambar, atau berkas kode lewat tombol lampiran di kotak tulis (hingga 25 MB per berkas). Berkas disimpan di Cloudflare R2 dan dirujuk agen sebagai bahan pelajaran.
+							<strong className="font-medium text-foreground">Unggah materi</strong> — kirim PDF, dokumen Office/OpenDocument, teks/Markdown/CSV/JSON, gambar, atau berkas kode lewat tombol lampiran di kotak tulis (hingga 25 MB per berkas). Berkas disimpan di Cloudflare R2, dihapus otomatis 24 jam setelah diunggah, dan dirujuk agen sebagai bahan pelajaran.
 						</p>
 					</section>
 
@@ -254,7 +254,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 						<SectionHead num="VIII.">Privasi</SectionHead>
 						<p className="mt-3 max-w-2xl text-muted-foreground">Peserta tanpa akun dan tanpa email; nama cukup panggilan.</p>
 						<p className="mt-2 max-w-2xl text-muted-foreground">
-							Data jawaban peserta dihapus otomatis 24 jam setelah aktivitas terakhir ruang. Pertanyaan dan penjelasan pelajaran tetap di riwayat presenter selama akun aktif. Berkas yang diunggah disimpan di Cloudflare R2. Data peserta tidak dikirim ke Google.
+							Data jawaban peserta dihapus otomatis 24 jam setelah aktivitas terakhir ruang. Pertanyaan dan penjelasan pelajaran tetap di riwayat presenter selama akun aktif. Berkas yang diunggah disimpan di Cloudflare R2 dan dihapus otomatis 24 jam setelah diunggah. Data peserta tidak dikirim ke Google.
 						</p>
 						<p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
 							<Link href="/privasi" className="underline underline-offset-2">Privasi</Link>

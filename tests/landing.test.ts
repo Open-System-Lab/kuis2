@@ -12,7 +12,7 @@ describe("public landing + pricing list", () => {
 
 	it("landing has numbered sections, a flow diagram, #harga, stills that exist, CTA and AGPL footer", () => {
 		const landing = readFileSync(new URL("../components/landing.tsx", import.meta.url), "utf8");
-		for (const marker of ["I.", "II.", "III.", "IV.", "V.", "VI.", "Penyelidik", "Rencana", "Diajarkan", "Latihan", "Peta pemahaman", "Materi", "Unggah materi", 'id="harga"', "PricingList", "Cara kerja", "Masuk dengan Google"]) {
+		for (const marker of ["I.", "II.", "III.", "IV.", "V.", "VI.", "Penyelidik", "Rencana", "Diajarkan", "Latihan", "Peta pemahaman", "Materi", "Unggah materi", "dihapus otomatis 24 jam setelah diunggah", 'id="harga"', "PricingList", "Cara kerja", "Masuk dengan Google"]) {
 			assert.ok(landing.includes(marker), marker);
 		}
 		assert.match(landing, /<LegalFooter \/>/);
@@ -38,6 +38,12 @@ describe("public landing + pricing list", () => {
 		const table = readFileSync(new URL("../components/price-table.tsx", import.meta.url), "utf8");
 		assert.doesNotMatch(table, /if \(!data\?\.checkoutReady.*\) return null/);
 		assert.match(table, /Checkout belum aktif/);
+	});
+
+	it("privasi page names uploads, R2 and their 24h deletion", () => {
+		const privasi = readFileSync(new URL("../app/privasi/page.tsx", import.meta.url), "utf8");
+		for (const m of ["Berkas yang diunggah presenter", "Berkas yang diunggah: dihapus otomatis 24 jam setelah diunggah", "Cloudflare R2 (bucket privat)", "hanya dapat dibaca akun yang mengunggahnya"]) assert.ok(privasi.includes(m), m);
+		assert.doesNotMatch(privasi, /Data ruang tidak dibagikan ke layanan penyimpanan pihak ketiga/);
 	});
 
 	it("page.tsx renders landing logged-out and Home only with a host cookie", () => {
