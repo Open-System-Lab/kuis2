@@ -29,6 +29,8 @@ import { createPropositionCandidateSearch, propositionCandidateBatch, type Candi
 export interface GraphToolContext {
 	chatStore: ChatStore;
 	graphStore: GraphStore;
+	/** Host scope predicate: hides other hosts' sessions/propositions. */
+	visibleSession?: (sessionId: string) => boolean;
 }
 
 const listSessionsInput = Type.Object({});

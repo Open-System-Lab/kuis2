@@ -11,6 +11,7 @@ import {
 } from "../core/graph-deletion.ts";
 import { extractionStatuses } from "../agent/subagents/extraction.ts";
 import { stores } from "./stores.ts";
+import { hostOwnsChat } from "./rooms.ts";
 import { callCost } from "./pricing.ts";
 
 /**
@@ -23,6 +24,39 @@ export function graphView(): GraphSnapshot {
 	const organization = stores.sourceOrganizationStore.read();
 	const names = Object.fromEntries(Object.entries(organization.placements).flatMap(([id, p]) => p.name === undefined ? [] : [[id, p.name]]));
 	return graphSnapshot(stores, names);
+}
+
+/** Host-scoped graph projection: only nodes/chains/derived links whose
+ *  provenance touches a chat the requesting host owns. A host with no owned
+ *  sessions (e.g. another tenant probing migrated ids) gets an empty graph. */
+export function filterGraphSnapshot(snap: GraphSnapshot, ownsChat: (chatId: string) => boolean): GraphSnapshot {
+	const sessions = Object.fromEntries(Object.entries(snap.sessions).filter(([id]) => ownsChat(id)));
+	const allowed = new Set<string>();
+	const nodeSessions: Record<string, string[]> = {};
+	for (const [nodeId, ids] of Object.entries(snap.nodeSessions)) {
+		const keep = ids.filter(ownsChat);
+		if (keep.length > 0) { nodeSessions[nodeId] = keep; allowed.add(nodeId); }
+	}
+	const nodes = snap.nodes.filter((n) => allowed.has(n.id));
+	const propositions = snap.propositions.filter((n) => allowed.has(n.id));
+	const edges = snap.edges.filter((e) => allowed.has(e.from) && allowed.has(e.to));
+	const logicalEdges = snap.logicalEdges.filter((e) => allowed.has(e.from) && allowed.has(e.to));
+	const impLinks = snap.impLinks.filter((l) => l.premises.every((p) => allowed.has(p)) && allowed.has(l.conclusion));
+	const chains = snap.chains.filter((c) => allowed.has(c.conclusion) && c.premises.every((p) => allowed.has(p)));
+	const clusters = snap.clusters
+		.map((c) => ({ ...c, members: c.members.filter((m) => allowed.has(m)) }))
+		.filter((c) => c.members.length > 0);
+	const positions = snap.positions
+		? Object.fromEntries(Object.entries(snap.positions).filter(([id]) => allowed.has(id)))
+		: undefined;
+	// fileSources carry only path provenance (no host column yet): expose none
+	// when the host has no graph sessions, keep otherwise.
+	const fileSources = Object.keys(sessions).length > 0 ? snap.fileSources : {};
+	return { ...snap, nodes, propositions, edges, logicalEdges, impLinks, chains, sessions, fileSources, nodeSessions, clusters, ...(positions ? { positions } : {}) };
+}
+
+export function graphViewForHost(hostId: string): GraphSnapshot {
+	return filterGraphSnapshot(graphView(), (chatId) => hostOwnsChat(chatId, hostId));
 }
 
 /** The graph view's cost surface (GET /api/graph/costs — the 2026-09 cost

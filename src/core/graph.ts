@@ -74,6 +74,8 @@ import type { ChatStore, GraphStore } from "./ports.ts";
 export interface GraphDeps {
 	chatStore: ChatStore;
 	graphStore: GraphStore;
+	/** Host scope: when set, only these session ids are visible to the caller. */
+	visibleSession?: (sessionId: string) => boolean;
 }
 
 /** "n_" + 12 hex chars (contracts.ts GraphNode.id — store-assigned). */
@@ -645,6 +647,7 @@ export function graphSessionIndex(deps: GraphDeps): GraphSessionEntry[] {
 	const sources = new Map(deps.graphStore.readSources().map((s) => [s.id, s]));
 	const entries: GraphSessionEntry[] = [];
 	for (const [id, propositions] of counts) {
+		if (deps.visibleSession && !deps.visibleSession(id)) continue;
 		const chat = chats.get(id);		if (chat) {
 			entries.push({
 				id,
@@ -686,6 +689,7 @@ export interface GraphSessionProposition {
 /** The propositions BORN in one session — what that session first
  *  articulated. Members sorted by node id — deterministic. */
 export function graphSessionPropositions(deps: GraphDeps, sessionId: string): GraphSessionProposition[] {
+	if (deps.visibleSession && !deps.visibleSession(sessionId)) return [];
 	const born = getGraph(deps.graphStore).nodes.filter((node) => birthSessionOf(node) === sessionId);
 	return born
 		.map((node) => ({ nodeId: node.id, name: node.name }))

@@ -57,7 +57,7 @@ import { sideChats, type SideChatService } from "./side-chat.ts";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } from "./side-context-budget.ts";
 import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
-import { chatOwnership, getRoomByChat, touchRoomActivityByChat } from "./rooms.ts";
+import { chatOwnership, getRoomByChat, hostOwnsChat, touchRoomActivityByChat } from "./rooms.ts";
 import { meterTurn, turnUsageFor } from "./turn-limits.ts";
 import { hasVisibleAssistantReply, turnLimitError } from "../core/turn-limits.ts";
 import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "../core/native-messages.ts";
@@ -809,7 +809,7 @@ async function runChatInput(
 							spawn: (job, input) => void jobRunner.runJob(job.id, input),
 							searchAvailable,
 						},
-						...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
+						...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore, visibleSession: (id: string) => hostOwnsChat(id, chatOwnership(chatId)?.hostId ?? getRoomByChat(chatId)?.hostId ?? "breakglass") } } : {}),
 					},
 					agentOpts,
 				)
@@ -840,7 +840,7 @@ async function runChatInput(
 						// The map reader (wave 7): the prober reads the learner's
 						// knowledge graph through tools when the gate opens —
 						// graph master switch AND the agent.graphTools toggle.
-						...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore } : {}),
+						...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore, visibleSession: (id: string) => hostOwnsChat(id, chatOwnership(chatId)?.hostId ?? getRoomByChat(chatId)?.hostId ?? "breakglass") } : {}),
 					},
 					agentOpts,
 				);
