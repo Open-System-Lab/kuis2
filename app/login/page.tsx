@@ -154,7 +154,7 @@ function LandingSections() {
 			<section id="belajar-mandiri">
 				<h2 className={h2Class}>Belajar mandiri</h2>
 				<p className="mt-3 max-w-2xl text-muted-foreground">
-					Latihan untuk diri sendiri. Tanpa ruang, tanpa kode, tanpa teman sekelas.
+					Latihan apa yang mau kamu mulai?
 				</p>
 				<p className="mt-2 max-w-2xl text-muted-foreground">
 					AI memberi soal, kamu kerjakan dan tulis langkah pikiranmu; solusinya ditunjukkan saat soal selesai. Soal dan petunjuk menyesuaikan alasanmu. Mulai dari topik yang kamu tulis, pilih bahan dari peta yang sudah kamu pelajari. 1 kredit = 1 balasan AI.

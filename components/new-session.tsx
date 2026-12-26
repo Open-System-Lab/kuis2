@@ -97,7 +97,7 @@ export function DraftShell({
 	 *  created session carries kind:"practice" and the copy changes
 	 *  (the practice agent opens; no probing). */
 	mode?: "teach" | "practice";
-	/** Belajar mandiri | Ruang kelas live switch rendered above the composer. */
+	/** Belajar mandiri | Mode presenter switch rendered above the composer. */
 	modeSwitch?: ReactNode;
 	/** The first-run CTA (fix wave chunk B): the same "Set up your models"
 	 *  affordance home carries, rendered above the draft shell — passed by
@@ -197,7 +197,7 @@ export function DraftShell({
 						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
 						<div className="bg-background pb-[max(1rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 							<div className={DOCK}>
-								{/* Mode switch: Belajar mandiri (practice) | Ruang kelas live (teach). */}
+								{/* Mode switch: Belajar mandiri (practice) | Mode presenter (teach). */}
 								{modeSwitch && <div className="mb-2 flex justify-center">{modeSwitch}</div>}
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
