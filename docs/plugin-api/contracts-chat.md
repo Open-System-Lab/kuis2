@@ -5,6 +5,7 @@
 [API index](README.md) · [Data access and host boundaries](../plugin-authoring.md#backend-and-data)
 
 - [CallUsage](#callusage) — supporting declaration
+- [ChatAudience](#chataudience) — supporting declaration
 - [ChatKind](#chatkind) — supporting declaration
 - [ChatListItem](#chatlistitem)
 - [ChatRecord](#chatrecord)
@@ -92,6 +93,17 @@ The reasoning portion of the output tokens.
 reasoningTokens: number | undefined;
 ```
 
+## ChatAudience
+
+Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
+
+Session audience: solo (the composer's Mandiri) or room (Presenter).
+An independent axis from kind — all four combinations exist.
+
+```ts
+export type ChatAudience = "solo" | "room";
+```
+
 ## ChatKind
 
 Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
@@ -114,17 +126,27 @@ jobs do not make the session busy. These flags are not persisted status.
 
 ```ts
 export interface ChatListItem extends ChatSummary {
+    audience?: ChatAudience;
     busy: boolean;
     compacting: boolean;
 }
 ```
 
-**Related types:** [ChatSummary](contracts-chat.md#chatsummary).
+**Related types:** [ChatAudience](contracts-chat.md#chataudience), [ChatSummary](contracts-chat.md#chatsummary).
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 
+- [audience](#chatlistitem-audience)
 - [busy](#chatlistitem-busy)
 - [compacting](#chatlistitem-compacting)
+
+### ChatListItem audience
+
+solo | room — read from the session's chats row, never from kind.
+
+```ts
+audience?: ChatAudience;
+```
 
 ### ChatListItem busy
 
