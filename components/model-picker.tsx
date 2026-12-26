@@ -270,10 +270,13 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 		if (kind === "model") refresh();
 	};
 
+	// Draft surfaces (home + /chat/new): the model/thinking ids are internal
+	// ("cheap", "off") and must never reach end users — one "Otomatis" pill.
+	const draft = !chatId;
 	return (
 		<div ref={containerRef} className="relative flex min-w-0 max-w-full items-center gap-1.5" data-testid="model-control">
 			<Hint
-				label={effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : "Model selector"}
+				label={draft ? "Otomatis" : effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : "Model selector"}
 				action="open-model-picker"
 				side="bottom"
 			>
@@ -281,9 +284,9 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					data-testid="stats-model"
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
-				>{effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
+				>{draft ? "Otomatis" : effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
 			</Hint>
-			<Hint
+			{!draft && (<Hint
 				// "Thinking" + its real shortcut via the registry (owner interlude
 				// 2026-09-25): ⇧⇥ cycles the level, so "Thinking (⇧⇥)" —
 				// rebind-live like every Hint suffix.
@@ -299,7 +302,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					}}
 					aria-expanded={open === "thinking"}
 				>{effectiveLevel === undefined ? "—" : (THINKING_LABEL[effectiveLevel] ?? effectiveLevel)}</ModelPickerPill>
-			</Hint>
+			</Hint>)}
 
 			{/* The shared dropdown body (extracted 2026-09-20): the agent
 			    settings' slot selects and the setup dialog use the exact same
@@ -319,10 +322,10 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 						onPick={pickModel}
 						footer={
 							catalog && catalog.models.length === 0
-								? "No models — add a provider key in Providers"
+								? "Belum ada model — tambah kunci penyedia di Pengaturan"
 								: chatId
-									? "This session's model"
-									: "Strong tier — the default for new sessions"
+									? "Model sesi ini"
+									: "Bawaan untuk sesi baru"
 						}
 					/>
 				</MenuShell>

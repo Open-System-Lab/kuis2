@@ -190,8 +190,8 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 				mode="practice"
 			/>,
 		);
-		assert.match(html, />Pick nodes<\/button>/);
-		// picked: count + Clear, the home register verbatim
+		assert.match(html, />Pilih topik<\/button>/);
+		// picked: count + Hapus, the home register verbatim
 		const picked = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -202,8 +202,8 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 				picks={[{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }]}
 			/>,
 		);
-		assert.match(picked, /1 node selected/);
-		assert.match(picked, /Clear/);
+		assert.match(picked, /1 topik dipilih/);
+		assert.match(picked, /Hapus/);
 		// teach mode with nothing picked renders nothing (home's law)
 		const teach = renderToStaticMarkup(
 			<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} mode="teach" />,

@@ -26,7 +26,7 @@ export function KindSwitch({ mode, onChange, testId = "kind-switch" }: {
 					}
 				>
 					{m === "practice" ? <DumbbellIcon aria-hidden="true" className="size-3" /> : null}
-					{m === "teach" ? "Teach" : "Practice"}
+					{m === "teach" ? "Belajar" : "Latihan"}
 				</button>
 			))}
 		</div>
