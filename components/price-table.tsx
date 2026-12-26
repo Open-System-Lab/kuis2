@@ -65,7 +65,7 @@ export function PriceTable() {
 	const plans = data.plans;
 	const copy = data.priceCopy;
 	return (
-		<section className="mt-6 w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={copy.title}>
+		<section id="harga" className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={copy.title}>
 			<h2 className="font-title text-lg tracking-tight">{copy.title}</h2>
 			<p className="mt-1 text-xs text-muted-foreground">{copy.note}</p>
 			<table className="mt-3 w-full text-sm">

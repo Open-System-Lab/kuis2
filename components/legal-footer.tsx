@@ -4,7 +4,7 @@ import Link from "next/link";
 export function LegalFooter() {
 	return (
 		<footer className="mt-6 text-center text-xs text-muted-foreground">
-			<a href="/source" className="underline underline-offset-2">AGPL-3.0</a>
+			<a href="/source" className="underline underline-offset-2">Kode sumber (AGPL-3.0)</a>
 			<span aria-hidden="true"> · </span>
 			<Link href="/privasi" className="underline underline-offset-2">Privasi</Link>
 			<span aria-hidden="true"> · </span>

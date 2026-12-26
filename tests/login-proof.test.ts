@@ -5,7 +5,7 @@ import { isPublicPath } from "../src/server/room-auth.ts";
 
 describe("login proof panel assets", () => {
 	it("serves /proof/* publicly (clips + posters)", () => {
-		for (const f of ["openmastery-live-host.mp4", "openmastery-live-phone.mp4", "openmastery-live-host-poster.webp", "openmastery-live-phone-poster.webp"]) {
+		for (const f of ["openmastery-live-host.mp4", "openmastery-live-phone.mp4", "openmastery-live-host-poster.webp", "openmastery-live-phone-poster.webp", "scratch-proof-both.png", "id-e2e-host-plan-phone.png", "id-e2e-sari-q1-question-phone.png", "id-e2e-sari-q1-reveal-phone.png"]) {
 			assert.equal(isPublicPath(`/proof/${f}`), true, f);
 			assert.ok(statSync(new URL(`../public/proof/${f}`, import.meta.url)).size > 10_000, f);
 		}

@@ -127,7 +127,7 @@ function LandingSections() {
 						</div>
 						<div className="flex shrink-0 flex-wrap items-start gap-3">
 							<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-xs" />
-							<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-24 sm:w-28" />
+							<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-28 sm:w-32" />
 						</div>
 					</li>
 					<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
@@ -137,7 +137,7 @@ function LandingSections() {
 								Kode 6 karakter. Tanpa akun dan tanpa email — nama panggilan cukup. Pilih A–D, geser seberapa yakin (0–100), tulis alasannya bila mau.
 							</p>
 						</div>
-						<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-36 shrink-0 sm:w-40" />
+						<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-48 shrink-0" />
 					</li>
 					<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
 						<div className="flex-1">
@@ -146,7 +146,7 @@ function LandingSections() {
 								Sebaran jawaban, nama yang memilih tiap opsi, dan rata-rata keyakinan muncul di layar saat jawaban masuk. Setelah reveal, AI menjelaskan jawaban yang dipilih kelas — blok Scratch ikut tampil di chat.
 							</p>
 						</div>
-						<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-36 shrink-0 sm:w-40" />
+						<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-48 shrink-0" />
 					</li>
 				</ol>
 			</section>
