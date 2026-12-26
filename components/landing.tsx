@@ -130,40 +130,40 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 							<strong className="font-medium text-foreground">Diajarkan</strong> — AI mengajar langkah demi langkah, mulai dari pertanyaan penyelidik. <strong className="font-medium text-foreground">Latihan</strong> — kerjakan soal, AI memberi umpan balik.
 						</p>
 						<div className="mt-6 space-y-8">
-							<div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
-								<div className="min-w-0 flex-1">
+							<div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+								<div className="min-w-0">
 									<p className="font-medium text-foreground"><span className="mr-2 font-title text-muted-foreground" aria-hidden="true">i)</span>Penyelidik</p>
 									<p className="mt-1 text-muted-foreground">
 										Agen menanyakan hal yang menjadi dasar topikmu: apa yang sudah kamu tahu, bagaimana kamu menalar, dan di mana pemahamanmu mulai macet.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-48 shrink-0" />
+								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-[18rem]" />
 							</div>
-							<div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
-								<div className="min-w-0 flex-1">
+							<div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+								<div className="min-w-0">
 									<p className="font-medium text-foreground"><span className="mr-2 font-title text-muted-foreground" aria-hidden="true">ii)</span>Rencana</p>
 									<p className="mt-1 text-muted-foreground">
 										Dari jawaban itu agen menyusun rencana pelajaran yang bisa dilihat dan diedit presenter sebelum ruang dimulai.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-28 shrink-0 sm:w-32" />
+								<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-full max-w-[18rem]" />
 							</div>
-							<div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
-								<div className="min-w-0 flex-1">
+							<div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+								<div className="min-w-0">
 									<p className="font-medium text-foreground"><span className="mr-2 font-title text-muted-foreground" aria-hidden="true">iii)</span>Diajarkan</p>
 									<p className="mt-1 text-muted-foreground">
 										AI mengajar satu langkah penalaran demi satu, diikuti pertanyaan singkat; blok Scratch dan rumus tampil langsung di chat.
 									</p>
 								</div>
-								<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-xs shrink-0" />
+								<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-lg" />
 							</div>
 						</div>
 					</section>
 
 					<section id="latihan" className="scroll-mt-16">
 						<SectionHead num="III.">Latihan</SectionHead>
-						<div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-start">
-							<div className="min-w-0 flex-1">
+						<div className="mt-4 flex flex-col gap-6">
+							<div className="min-w-0">
 								<p className="max-w-2xl text-base text-muted-foreground">
 									AI memberi soal, kamu kerjakan dan tulis langkah pikiranmu; solusinya ditunjukkan saat soal selesai. Soal dan petunjuk menyesuaikan alasanmu. Pilih A–D, geser seberapa yakin (0–100), tulis alasanmu bila mau.
 								</p>
@@ -172,9 +172,9 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 								</p>
 								<Link href="/login" className={`mt-5 ${ctaClass}`}>Mulai gratis</Link>
 							</div>
-							<div className="flex shrink-0 flex-wrap items-start gap-3">
-								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan A–D dengan penggeser keyakinan" className="w-40 sm:w-48" />
-								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas" className="w-40 sm:w-48" />
+							<div className="flex flex-wrap items-start gap-4">
+								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan A–D dengan penggeser keyakinan" className="w-full max-w-xs" />
+								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas" className="w-full max-w-xs" />
 							</div>
 						</div>
 					</section>
@@ -193,35 +193,35 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 						</div>
 						<p className="mt-6 max-w-2xl text-base text-muted-foreground">Mengajar sekelas — pertanyaan ke HP peserta, jawaban di layar Anda. Tiga langkah. Satu kelas. Tanpa aplikasi untuk peserta.</p>
 						<ol className="mt-6 space-y-4">
-							<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
-								<div className="min-w-0 flex-1">
+							<li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+								<div className="min-w-0">
 									<h3 className="font-medium text-foreground">1. Presenter tempel brief.</h3>
 									<p className="mt-1 text-muted-foreground">
 										Proyek Scratch maupun topik lain. AI membacanya, mengajukan pertanyaan penyelidik ke kelas, lalu menyusun rencana pelajaran yang bisa Anda lihat.
 									</p>
 								</div>
-								<div className="flex shrink-0 flex-wrap items-start gap-3">
-									<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-xs" />
-									<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-28 sm:w-32" />
+								<div className="flex flex-wrap items-end gap-4">
+									<Shot src="/proof/scratch-proof-both.png" alt="Blok Scratch berbahasa Indonesia di chat" className="w-full max-w-md" />
+									<Shot src="/proof/id-e2e-host-plan-phone.png" alt="Rencana pelajaran di layar presenter" className="w-full max-w-[16rem]" />
 								</div>
 							</li>
-							<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
-								<div className="min-w-0 flex-1">
+							<li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+								<div className="min-w-0">
 									<h3 className="font-medium text-foreground">2. Peserta menjawab di HP.</h3>
 									<p className="mt-1 text-muted-foreground">
 										Kode 6 karakter. Tanpa akun dan tanpa email — nama panggilan cukup. Pilih A–D, geser seberapa yakin (0–100), tulis alasannya bila mau.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-48 shrink-0" />
+								<Shot src="/proof/id-e2e-sari-q1-question-phone.png" alt="Soal pilihan ganda dan penggeser keyakinan di HP peserta" className="w-full max-w-[18rem]" />
 							</li>
-							<li className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-start">
-								<div className="min-w-0 flex-1">
+							<li className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+								<div className="min-w-0">
 									<h3 className="font-medium text-foreground">3. Presenter melihat kelasnya.</h3>
 									<p className="mt-1 text-muted-foreground">
 										Sebaran jawaban, nama yang memilih tiap opsi, dan rata-rata keyakinan muncul di layar saat jawaban masuk. Setelah reveal, AI menjelaskan jawaban yang dipilih kelas — blok Scratch ikut tampil di chat.
 									</p>
 								</div>
-								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-48 shrink-0" />
+								<Shot src="/proof/id-e2e-sari-q1-reveal-phone.png" alt="Jawaban dan penjelasan yang dipilih kelas di HP peserta" className="w-full max-w-[18rem]" />
 							</li>
 						</ol>
 					</section>
