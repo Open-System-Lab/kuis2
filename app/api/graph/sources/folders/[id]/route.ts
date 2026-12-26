@@ -1,4 +1,4 @@
-import { deleteFolderWithSessions, readOrganizationAction, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
+import { deleteFolderWithSessions, hostRequired, readOrganizationAction, requestHostId, sourceDirectory, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
 import { emit, type ChatDeleteMode } from "@/src/core";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +11,18 @@ export const dynamic = "force-dynamic";
  * returns 409 and requires a fresh confirmation; no records are deleted.
  */
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+	const hostId = requestHostId(request);
+	if (!hostId) return hostRequired();
 	const { id } = await params;
 	const mode = new URL(request.url).searchParams.get("mode") as ChatDeleteMode;
-	try { return Response.json({ ok: true, ...(await deleteFolderWithSessions(id, mode, await readOrganizationAction(request))) }); }
+	// Host-scoped: another host's folder (or a missing id) is 404, never deleted.
+	if (!sourceDirectory.read(hostId).organization.folders.some((f) => f.id === id)) {
+		return Response.json({ error: "This folder no longer exists." }, { status: 404 });
+	}
+	try {
+		const result = await deleteFolderWithSessions(id, mode, await readOrganizationAction(request));
+		return Response.json({ ok: true, ...result, ...sourceDirectory.read(hostId), graphRevision: result.graphRevision, deletedChatIds: result.deletedChatIds });
+	}
 	catch (error) {
 		if (error instanceof SourceDeletionError) return Response.json({ error: error.message, code: error.code }, { status: error.status });
 		if (error instanceof SourceOrganizationInputError) return Response.json({ error: error.message, code: "bad_folder_scope" }, { status: 400 });

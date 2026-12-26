@@ -7,6 +7,8 @@ export interface SourceFolder {
 	name: string;
 	parentId: string | null;
 	createdAt: string;
+	/** Owning host account. Absent on legacy rows (visible to all until backfilled). */
+	hostId?: string;
 	/** Original picker-relative directory, retained through renames/moves. */
 	importPath?: string;
 }
@@ -77,6 +79,7 @@ export function parseSourceOrganization(raw: unknown): SourceOrganization {
 	for (const f of r.folders) {
 		if (!f || typeof f.id !== "string" || !f.id || ids.has(f.id) || typeof f.name !== "string" || !f.name.trim()
 			|| (f.parentId !== null && typeof f.parentId !== "string") || typeof f.createdAt !== "string"
+			|| (f.hostId !== undefined && (typeof f.hostId !== "string" || !f.hostId))
 			|| (f.importPath !== undefined && typeof f.importPath !== "string")) return fail();
 		ids.add(f.id);
 	}
@@ -108,7 +111,7 @@ export function parseOrganizationAction(raw: unknown): OrganizationAction {
 
 /** Operation-based updates preserve unrelated edits; no whole-state client writes. */
 export function applyOrganizationAction(state: SourceOrganization, action: Exclude<OrganizationAction, { action: "rename-source" }>,
-	sourceIds: ReadonlySet<string>, newFolder: { id: string; createdAt: string }): SourceOrganization {
+	sourceIds: ReadonlySet<string>, newFolder: { id: string; createdAt: string; hostId?: string }): SourceOrganization {
 	const next = structuredClone(state);
 	if ("parentId" in action && action.parentId !== null && !next.folders.some((f) => f.id === action.parentId)) throw new Error("Parent folder no longer exists.");
 	if (action.action === "create-folder") {
@@ -137,7 +140,7 @@ export function applyOrganizationAction(state: SourceOrganization, action: Exclu
 /** Reconstruct only directories needed by eligible files. Associations follow
  * stable folder IDs, not current names/parents; existing placements always win. */
 export function placeImportedSource(state: SourceOrganization, sourceId: string, filePath: string,
-	makeFolder: () => { id: string; createdAt: string }): SourceOrganization {
+	makeFolder: () => { id: string; createdAt: string; hostId?: string }): SourceOrganization {
 	if (placementOf(state, sourceId)) return state;
 	const next = structuredClone(state);
 	const directories = filePath.split("/").slice(0, -1);
@@ -145,12 +148,15 @@ export function placeImportedSource(state: SourceOrganization, sourceId: string,
 	let start = 0;
 	// Reuse the deepest association first. Its original ancestors might have
 	// been moved/deleted; do not recreate now-unused empty ancestors.
+	const fresh = makeFolder();
+	const hostId = fresh.hostId;
 	for (let i = directories.length - 1; i >= 0; i--) {
-		const existing = next.folders.find((f) => f.importPath === directories.slice(0, i + 1).join("/"));
+		const existing = next.folders.find((f) => f.importPath === directories.slice(0, i + 1).join("/")
+			&& (hostId === undefined || !f.hostId || f.hostId === hostId));
 		if (existing) { parentId = existing.id; start = i + 1; break; }
 	}
 	for (let i = start; i < directories.length; i++) {
-		const folder: SourceFolder = { ...makeFolder(), name: directories[i]!, parentId, importPath: directories.slice(0, i + 1).join("/") };
+		const folder: SourceFolder = { ...(i === start ? fresh : makeFolder()), name: directories[i]!, parentId, importPath: directories.slice(0, i + 1).join("/") };
 		next.folders.push(folder);
 		parentId = folder.id;
 	}
