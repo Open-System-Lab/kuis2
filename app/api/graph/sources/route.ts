@@ -24,10 +24,11 @@ export async function DELETE(request: Request) {
 		const requestBody = parseSourceDeletion(raw);
 		const visible = sourceDirectory.read(hostId);
 		const visibleFolders = new Set(visible.organization.folders.map((f) => f.id));
-		if (requestBody.folderIds.some((id) => !visibleFolders.has(id))) {
+		const all = sourceDirectory.read();
+		// Another host's existing folder is 404; already-gone ids stay idempotent.
+		if (requestBody.folderIds.some((id) => all.organization.folders.some((f) => f.id === id) && !visibleFolders.has(id))) {
 			return Response.json({ error: "Folder no longer exists." }, { status: 404 });
 		}
-		const all = sourceDirectory.read();
 		for (const id of requestBody.sourceIds) {
 			const entry = all.sources.find((s) => s.id === id);
 			if (entry?.kind === "chat" && !hostOwnsChat(id, hostId)) {
