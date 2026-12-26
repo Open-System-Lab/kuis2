@@ -46,11 +46,18 @@ GitHub-hosted runners cannot reach `46.8.226.197` (the HostVDS security group
 `openmastery-locked` only lets in ebot `168.110.211.212` and tailnet `100.64/10`;
 runners see TCP timeouts on 22/80/443), so the deploy is pulled from the VM:
 
-- `/usr/local/bin/openmastery-autodeploy` lists the repo's releases via the
+- `/usr/local/bin/openmastery-autodeploy` (repo copy:
+  `deploy/openmastery-autodeploy.sh`) lists the repo's releases via the
   GitHub API and picks the `standalone-<sha>` release with the newest
   `created_at`, then runs `/usr/local/bin/openmastery-deploy <sha>` when it
   differs from `/srv/openmastery/current`. (Do not use `/releases/latest`: it
   lagged and returned an older tag, which caused a rollback during testing.)
+- Never-downgrade guard: the API call is cache-busted (`Cache-Control:
+  no-cache` + a time query param), because a cached list missing the new
+  release once picked the previous release and downgraded `current`. Even if
+  the current tag is missing from the list, a candidate whose `created_at` is
+  older than the current release directory's mtime (when it was deployed) is
+  skipped, so the poll can never move `current` backwards.
 - `openmastery-autodeploy.timer` runs it every 180s (oneshot service, journal
   `openmastery-autodeploy`); the ntfy receiver is the fast path.
 - `/usr/local/bin/openmastery-deploy` takes a `flock` on
