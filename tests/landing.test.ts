@@ -12,7 +12,7 @@ describe("public landing + pricing list", () => {
 
 	it("landing has numbered sections, a flow diagram, #harga, stills that exist, CTA and AGPL footer", () => {
 		const landing = readFileSync(new URL("../components/landing.tsx", import.meta.url), "utf8");
-		for (const marker of ["I.", "II.", "III.", "IV.", "V.", "VI.", "Penyelidik", "Rencana", "Diajarkan", "Latihan", "Peta pemahaman", 'id="harga"', "PricingList", "Cara kerja", "Masuk dengan Google"]) {
+		for (const marker of ["I.", "II.", "III.", "IV.", "V.", "VI.", "Penyelidik", "Rencana", "Diajarkan", "Latihan", "Peta pemahaman", "Materi", "Unggah materi", 'id="harga"', "PricingList", "Cara kerja", "Masuk dengan Google"]) {
 			assert.ok(landing.includes(marker), marker);
 		}
 		assert.match(landing, /<LegalFooter \/>/);
