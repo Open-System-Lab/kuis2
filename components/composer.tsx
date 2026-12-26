@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
@@ -62,6 +62,7 @@ export function ChatSessionComposer({
 	nextProblem,
 	onNext,
 	pendingInput = false,
+	tools,
 }: {
 	busy: boolean;
 	value: string;
@@ -78,6 +79,9 @@ export function ChatSessionComposer({
 	nextProblem?: boolean;
 	onNext?: () => void;
 	pendingInput?: boolean;
+	/** Mic / model controls rendered INSIDE the single rounded composer row
+	 * (owner, composer shot): no extra stacked bar below the composer. */
+	tools?: ReactNode;
 }) {
 	const [draft, setDraft] = useState(value);
 	useLayoutEffect(() => { setDraft(value); }, [revision, value]);
@@ -102,6 +106,7 @@ export function ChatSessionComposer({
 			nextProblem={nextProblem}
 			onNext={onNext}
 			attach={false}
+			tools={tools}
 		/>
 	);
 }
@@ -122,6 +127,7 @@ export function Composer({
 	defaultDropTarget = true,
 	fileInsertion = true,
 	attach = COMPOSER_ATTACH_ENABLED,
+	tools,
 }: {
 	busy: boolean;
 	value: string;
@@ -152,6 +158,8 @@ export function Composer({
 	fileInsertion?: boolean;
 	/** Paperclip is off in the product composer (owner: disable file-upload). */
 	attach?: boolean;
+	/** Mic / model controls inside the composer row (single rounded shell). */
+	tools?: ReactNode;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const act = () => {
@@ -203,6 +211,7 @@ export function Composer({
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
 			{attach && <AttachFilesButton editorRef={editorRef} />}
+			{tools && <div data-testid="composer-tools" className="flex min-w-0 shrink-0 items-center gap-1.5 pb-1.5">{tools}</div>}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);

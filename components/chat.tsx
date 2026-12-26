@@ -75,8 +75,9 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
-import type { PlanBlockData } from "@/src/core";
+import {	ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, PresentationIcon, WaypointsIcon,
+} from "lucide-react";
+import type { ChatAudience, PlanBlockData } from "@/src/core";
 import { HostQuestionDock } from "@/components/host-question-dock";
 import { PluginQuestionDock } from "./plugin-question-dock";
 import { PluginQuestionPart } from "./plugin-question-part";
@@ -95,7 +96,8 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
-import { ModeSwitch, storeSessionMode, type SessionMode } from "@/components/mode-switch";
+import { AudienceSwitch, storeSessionAudience } from "@/components/audience-switch";
+import { ModelControl } from "@/components/model-picker";
 import { PracticeDock } from "@/components/practice-dock";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
 import { practiceProblemForCall } from "@/src/core";
@@ -336,6 +338,7 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	audience = "solo",
 	roomRole,
 }: {
 	/** Explicit room role from the session page: the turn pill renders only
@@ -350,6 +353,9 @@ export function Chat({
 	 *  renders no phase chip (no probe→teach arc applies) and a Practice
 	 *  tag rides the header instead. */
 	kind?: "teach" | "practice";
+	/** The "Belajar dengan" axis (solo | room), fixed at creation — read
+	 *  from the session's chats row, never derived from kind. */
+	audience?: ChatAudience;
 	initialPrompt?: string;
 	/** A teacher turn is running server-side but attached to no client
 	 * (navigated away mid-turn, returned while in flight). */
@@ -368,6 +374,21 @@ export function Chat({
 	// settled terminal's callback — a stable ref assigned below, once
 	// syncFromServer exists (refs, not closures: no stale capture).
 	const reattachSettledRef = useRef<() => void>(() => {});
+	// Two-axis model: audience is fixed at creation. A solo chat can start a
+	// room explicitly (row + flag together); toggling the composer switch on
+	// an OPEN chat never flips this one — it opens a new draft with that
+	// audience.
+	const [audienceState, setAudienceState] = useState<ChatAudience>(audience);
+	const startRoom = useCallback(async () => {
+		try {
+			const res = await fetch("/api/room/create", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ chatId }),
+			});
+			if (res.ok) setAudienceState("room");
+		} catch { /* the button stays for a retry */ }
+	}, [chatId]);
 
 	// THE SESSION HOOK (Wave D, owner-approved 2026-09-26): the app-owned
 	// replacement for useChat + the AI-SDK transport. The record is native
@@ -1852,8 +1873,20 @@ export function Chat({
 				    run behind it would lie. */}
 					{kind !== "practice" && <CoverageRing chatId={chatId} refreshKey={coverageTick} />}
 					{/* Practice sessions: no phase arc — a quiet Practice tag
-					    instead of the phase chip. */}
-					{kind === "practice" ? (
+					    instead of the phase chip. Presenter (room) sessions
+					    name both axes in the header; a Mandiri (solo) chat
+					    shows no audience word. */}
+					{audienceState === "room" ? (
+						<span
+							data-testid="audience-badge"
+							data-audience="room"
+							data-kind={kind}
+							className="pointer-events-none flex shrink-0 select-none items-center gap-1 rounded-full border border-border/80 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+						>
+							<PresentationIcon className="size-3" aria-hidden="true" />
+							Presenter · {kind === "practice" ? "Latihan" : "Diajarkan"}
+						</span>
+					) : kind === "practice" ? (
 						<span
 							data-testid="phase-chip"
 							data-phase="practice"
@@ -1866,19 +1899,20 @@ export function Chat({
 					) : (
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
-					<RoomPanel chatId={chatId} />
-					{roomRole === "host" && (
-						<ModeSwitch
-							mode={kind === "practice" ? "practice" : "teach"}
-							testId="chat-mode-switch"
-							compact
-							className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border/80 bg-card/95 p-0.5"
-							onChange={(next: SessionMode) => {
-								storeSessionMode(next);
-								// A chat's kind is fixed once created; switching mode starts a fresh draft.
-								router.push(next === "practice" ? "/chat/new?mode=practice" : "/chat/new");
-							}}
-						/>
+					{/* Room code/host panel ONLY for audience=room sessions, and
+					    only once a live room row exists (RoomPanel renders
+					    nothing on 404 — no auto-mint). */}
+					{audienceState === "room" && <RoomPanel chatId={chatId} />}
+					{roomRole === "host" && audienceState === "solo" && (
+						<button
+							type="button"
+							data-testid="start-room"
+							onClick={() => void startRoom()}
+							className="lh-no-drag flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						>
+							<PresentationIcon className="size-3" aria-hidden="true" />
+							Start room
+						</button>
 					)}
 					<TurnCounterPill role={roomRole} usage={turnUsage} credit={turnCredit} />
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
@@ -2214,7 +2248,25 @@ export function Chat({
 					compactionRunning={compacting}
 					onSubmitThinking={submitThinking}
 					chatId={chatId}
-					onModelChange={recordSelectedModel}
+					selectedModel={selectedModel}
+					audienceSwitch={roomRole === "host" ? (
+						<AudienceSwitch
+							audience={audienceState}
+							testId="chat-audience-switch"
+							onChange={(next) => {
+								if (next === audienceState) return;
+								// Audience is fixed once created; switching on an open
+								// chat starts a fresh draft with that audience (the
+								// draft's kind keeps this session's kind) — never
+								// flips the live session and never mints a code.
+								storeSessionAudience(next);
+								const params = new URLSearchParams();
+								if (kind === "practice") params.set("mode", "practice");
+								params.set("audience", next);
+								router.push(`/chat/new?${params.toString()}`);
+							}}
+						/>
+					) : undefined}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					requiresReveal={requiresReveal}
@@ -2227,7 +2279,6 @@ export function Chat({
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={setDockReserve}
-					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					setupCta={isAdmin ? (
@@ -2274,6 +2325,12 @@ export function Chat({
 							nextProblem={nextReady}
 							onNext={sendNext}
 							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
+							// Mic + model controls INSIDE the single rounded composer
+							// row (owner composer shot) — no stacked bar below.
+							tools={<>
+								<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />
+								{isAdmin && <ModelControl chatId={chatId} onModelChange={recordSelectedModel} />}
+							</>}
 						/>
 						)
 					}
@@ -2546,11 +2603,11 @@ export function DockOverlay({
 	composer,
 	onSubmitAnswer,
 	chatId,
-	onModelChange,
+	selectedModel,
 	onReserve,
 	plan,
 	onOpenPlan,
-	dictationSlot,
+	audienceSwitch,
 	dictationCancel,
 	setupCta,
 	queuedSteers,
@@ -2609,9 +2666,11 @@ export function DockOverlay({
 	pricing?: SessionPricing;
 	composer: React.ReactNode;
 	onSubmitAnswer: (output: QuestionAnswerData) => void;
-	/** The model control's pass-through (the stats bar hosts it). */
+	/** The model control's pass-through (the composer row hosts it). */
 	chatId: string;
-	onModelChange: (model: string | undefined) => void;
+	/** Effective model identity reported by the composer's model control
+	 *  (the stats summary's context denominator). */
+	selectedModel?: string;
 	/** Reports the dock's settled height (block + gradient) — ChatView's
 	 *  dockReserve state feeds the transcript's spacer from it. */
 	onReserve: (h: number) => void;
@@ -2620,11 +2679,11 @@ export function DockOverlay({
 	plan?: React.ReactNode;
 	/** Opens the full-DAG popup (the marginalia + chip share it). */
 	onOpenPlan: () => void;
-	/** The dictation strip (STT wave): rendered in the stats bar's middle
-	 *  slot — the mic button + live meter (components/dictation.tsx). */
-	dictationSlot?: React.ReactNode;
-	/** Esc in a pending question's field stops dictation (the strip is the
-	 *  stats bar's; the stop belongs to the page-owned hook, threaded down). */
+	/** The Belajar-dengan switch (Mandiri | Presenter): FLOATING above the
+	 *  composer shell, never embedded in the composer row. */
+	audienceSwitch?: React.ReactNode;
+	/** Esc in a pending question's field stops dictation (the stop belongs
+	 *  to the page-owned hook, threaded down). */
 	dictationCancel?: () => void;
 	/** The queued-steer indicator's lines (composer steering, 2026-10-03):
 	 *  already filtered by visibleQueuedSteers — only undrained steers. */
@@ -3050,6 +3109,7 @@ export function DockOverlay({
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={cn(DOCK, "narrow:px-2.5")} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
 					<div ref={bodyRef}>
+					{audienceSwitch && <div className="pointer-events-auto mb-2 flex justify-center">{audienceSwitch}</div>}
 					{setupCta}
 					{turnWall && <div className="pointer-events-auto mb-2 rounded-2xl border bg-card shadow-lg">{turnWall}</div>}
 					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-2xl border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
@@ -3134,9 +3194,8 @@ export function DockOverlay({
 						contextTokens={contextTokens}
 						cliContextWindow={cliContextWindow}
 						pricing={pricing}
-						dictationSlot={dictationSlot}
 						chatId={chatId}
-						onModelChange={onModelChange}
+						selectedModel={selectedModel}
 					/>
 					{/* The scroll-down disc (moved here from the Conversation,
 					    owner refinement round 2026-09-24): anchored to the BLOCK's

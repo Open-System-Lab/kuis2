@@ -1,4 +1,4 @@
-import { handleChatRequest, createRoom, getChat, hostOwnsChat, hostRequired, requestHostId } from "@/src/server";
+import { chatAudience, handleChatRequest, createRoom, getChat, hostOwnsChat, hostRequired, requestHostId } from "@/src/server";
 
 export async function POST(req: Request) {
 	const hostId = requestHostId(req);
@@ -10,7 +10,9 @@ export async function POST(req: Request) {
 		const body = await req.clone().json() as { chatId?: unknown };
 		if (typeof body.chatId === "string" && getChat(body.chatId)) {
 			if (!hostOwnsChat(body.chatId, hostId)) return Response.json({ error: "Unknown chat" }, { status: 404 });
-			createRoom(body.chatId, hostId);
+			// Only presenter sessions own a room; a Mandiri session stays
+			// code-less (solo -> room is the explicit /api/room/create action).
+			if (chatAudience(body.chatId) === "room") createRoom(body.chatId, hostId);
 		}
 	} catch { /* malformed body is handled by handleChatRequest */ }
 	return handleChatRequest(req);

@@ -18,13 +18,16 @@ export const dynamic = "force-dynamic";
 export default async function NewSessionPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ mode?: string }>;
+	searchParams: Promise<{ mode?: string; audience?: string }>;
 }) {
-	const { mode } = await searchParams;
+	// Two axes: ?mode=practice is the kind door (sidebar Practice);
+	// ?audience=room is the Presenter side of the composer toggle.
+	const { mode, audience } = await searchParams;
 	return (
 		<NewSession
 			initialConfigured={slotsConfigured(readSettingsRecord()?.models)}
 			mode={mode === "practice" ? "practice" : "teach"}
+			initialAudience={audience === "room" ? "room" : audience === "solo" ? "solo" : undefined}
 		/>
 	);
 }

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Chat } from "@/components/chat";
 import { slotsConfigured } from "@/src/core";
-import { compactionInFlight, getChat, hostIdFromCookieHeader, hostOwnsChat, isTurnRunning, readSettingsRecord, turnFailure } from "@/src/server";
+import { chatAudience, compactionInFlight, getChat, hostIdFromCookieHeader, hostOwnsChat, isTurnRunning, readSettingsRecord, turnFailure } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,7 @@ export default async function ChatPage({
 			chatId={chat.id}
 			title={chat.title}
 			kind={chat.kind ?? "teach"}
+			audience={chatAudience(chat.id)}
 			roomRole="host"
 			// Wave D: the record IS native agent history — the client view is
 				// derived app-side (core/view.ts projectView; GET serves the same

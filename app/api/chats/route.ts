@@ -1,5 +1,5 @@
 import { chainsForSelection, formatChainLine, newGraphContextMessage, type GraphContextPick } from "@/src/core";
-import { createRoom, roomQuotaExceeded } from "@/src/server";
+import { chatAudience, createRoom, roomQuotaExceeded } from "@/src/server";
 import { compactionInFlight, createChat, hostOwnsChat, hostRequired, isTurnRunning, listChats, readSettingsRecord, requestHostId, setChatOwner, stores, titleFromPrompt } from "@/src/server";
 import type { ChatListItem } from "@/src/core";
 
@@ -17,6 +17,7 @@ export async function GET(req: Request) {
 		.filter((c) => hostOwnsChat(c.id, hostId))
 		.map((c) => ({
 			...c,
+			audience: chatAudience(c.id),
 			busy: isTurnRunning(c.id),
 			compacting: compactionInFlight(c.id),
 		}));
@@ -26,23 +27,26 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
 	const hostId = requestHostId(req);
 	if (!hostId) return hostRequired();
-	if (roomQuotaExceeded(hostId)) {
+	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; audience?: unknown; graphContext?: unknown };
+	const title = typeof body.title === "string" ? body.title : "";
+	// Practice sessions (owner, 2026-10-04): kind "practice" marks the
+	// record — the practice agent + its tools from turn 1, no extraction.
+	const kind = body.kind === "practice" ? ("practice" as const) : undefined;
+	// Two axes: audience is its own flag (solo | room), stored on the session
+	// at creation from the composer toggle — never derived from kind.
+	const audience = body.audience === "room" ? ("room" as const) : ("solo" as const);
+	if (audience === "room" && roomQuotaExceeded(hostId)) {
 		return Response.json(
 			{ code: "room_limit", error: "Batas ruang fair use paket ini tercapai bulan ini. Upgrade paket untuk lanjut." },
 			{ status: 402, headers: { "Cache-Control": "no-store" } },
 		);
 	}
-	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown };
-	const title = typeof body.title === "string" ? body.title : "";
-	// Practice sessions (owner, 2026-10-04): kind "practice" marks the
-	// record — the practice agent + its tools from turn 1, no extraction.
-	const kind = body.kind === "practice" ? ("practice" as const) : undefined;
 	const chat = createChat(titleFromPrompt(title || "Untitled session"), kind);
 	// Ownership is bound at birth: the mapping is the host-scoped session list.
-	setChatOwner(chat.id, hostId, kind === "practice" ? "practice" : "teaching");
-	// Every kuis2 session owns a room from birth: the join code is truthful on
-	// the first render of the session view, before the first probe.
-	createRoom(chat.id, hostId);
+	setChatOwner(chat.id, hostId, kind === "practice" ? "practice" : "teaching", audience);
+	// Only a Presenter session mints a room at birth, so the join code is
+	// truthful on the first render and a Mandiri session never has one.
+	if (audience === "room") createRoom(chat.id, hostId);
 	// PER-SESSION MODELS (owner, 2026-09-28): a session owns its model +
 	// thinking level from birth — stamped verbatim from the STRONG slot,
 	// the new-session default. From here the strong slot never reaches
@@ -84,5 +88,5 @@ export async function POST(req: Request) {
 		);
 		stores.chatStore.saveMessages(chat.id, [newGraphContextMessage(picks, chainLines)]);
 	}
-	return Response.json({ id: chat.id, title: chat.title });
+	return Response.json({ id: chat.id, title: chat.title, audience });
 }

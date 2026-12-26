@@ -3,6 +3,8 @@ import { clearOpeningPrompt, OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "
 interface SessionCreation {
 	title: string;
 	kind?: "practice";
+	/** The "Belajar dengan" axis (solo | room) — its own flag, never kind. */
+	audience?: "solo" | "room";
 	graphContext?: { propositions: readonly { id: string; name: string; statement: string }[] };
 }
 

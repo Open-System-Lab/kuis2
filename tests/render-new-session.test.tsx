@@ -47,7 +47,7 @@ describe("startDraftSession — the create-on-send contract", () => {
 		assert.equal(calls.length, 1);
 		assert.equal(calls[0]!.url, "/api/chats");
 		assert.equal(calls[0]!.method, "POST");
-		assert.deepEqual(calls[0]!.body, { title: "teach me orbital mechanics" });
+		assert.deepEqual(calls[0]!.body, { title: "teach me orbital mechanics", audience: "solo" });
 	});
 
 	it("no settings PUT on create — the server stamps the newborn (per-session models, owner 2026-09-28)", async () => {
@@ -113,9 +113,9 @@ describe("DraftShell — the sessionless surface", () => {
 		);
 		// The chat composer, ready for the first message.
 		assert.ok(html.includes('data-testid="composer"'));
-		// The draft's model control binds the strong slot — the
-		// new-session default (per-session models, owner 2026-09-28).
-		assert.ok(html.includes('data-testid="stats-model"'));
+		// The mic lives INSIDE the composer row now (no stacked bar below).
+		assert.ok(html.includes('data-testid="composer-tools"'));
+		assert.ok(html.includes('data-testid="dictation-toggle"'));
 		// No CTA by default: a configured surface stays quiet.
 		assert.ok(!html.includes('data-testid="setup-cta"'));
 		// The same empty state a fresh chat shows.
@@ -219,6 +219,7 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 		assert.deepEqual(body, {
 			title: "drill me",
 			kind: "practice",
+			audience: "solo",
 			graphContext: { propositions: [{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }] },
 		});
 	});
@@ -230,7 +231,7 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 			return new Response(JSON.stringify({ id: "c11" }), { status: 201 });
 		}) as unknown as typeof fetch;
 		await startDraftSession("free practice", f, "practice", []);
-		assert.deepEqual(body, { title: "free practice", kind: "practice" });
+		assert.deepEqual(body, { title: "free practice", kind: "practice", audience: "solo" });
 	});
 
 	it("startDraftSession carries kind:\"practice\" to the create route", async () => {
@@ -241,16 +242,28 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 		}) as unknown as typeof fetch;
 		const target = await startDraftSession("the parity chain", f, "practice");
 		assert.equal(target, "/chat/c9");
-		assert.deepEqual(body, { title: "the parity chain", kind: "practice" });
+		assert.deepEqual(body, { title: "the parity chain", kind: "practice", audience: "solo" });
 	});
 
-	it("the teaching default is unchanged — no kind key on the wire", async () => {
+	it("the teaching default carries no kind key but an explicit audience", async () => {
 		let body: Record<string, unknown> | null = null;
 		const f = (async (_url: string, init?: RequestInit) => {
 			body = JSON.parse(String(init?.body));
 			return new Response(JSON.stringify({ id: "c8" }), { status: 201 });
 		}) as unknown as typeof fetch;
 		await startDraftSession("orbital mechanics", f);
-		assert.deepEqual(body, { title: "orbital mechanics" });
+		assert.deepEqual(body, { title: "orbital mechanics", audience: "solo" });
+	});
+
+	it("2x2: Presenter carries audience room without flipping kind (both kind doors)", async () => {
+		const bodies: Record<string, unknown>[] = [];
+		const f = (async (_url: string, init?: RequestInit) => {
+			bodies.push(JSON.parse(String(init?.body)));
+			return new Response(JSON.stringify({ id: `c_presenter_${bodies.length}` }), { status: 201 });
+		}) as unknown as typeof fetch;
+		await startDraftSession("live lesson", f, undefined, undefined, undefined, undefined, "room");
+		await startDraftSession("live drill", f, "practice", undefined, undefined, undefined, "room");
+		assert.deepEqual(bodies[0], { title: "live lesson", audience: "room" });
+		assert.deepEqual(bodies[1], { title: "live drill", kind: "practice", audience: "room" });
 	});
 });

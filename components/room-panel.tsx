@@ -28,9 +28,10 @@ export function RoomPanel({ chatId }: { chatId: string }) {
 		if (res.ok) setState(await res.json() as HostState);
 	}, []);
 
-	// The room is minted the moment the session exists (POST /api/chats and
-	// POST /api/chat do it server-side). This mount check makes the chip show
-	// the code on the first render and self-heals older sessions.
+	// The room EXISTS already for a Presenter session (POST /api/chats mints
+	// it at birth; a solo chat's explicit Start room mints it). This mount
+	// check only reads the code — a 404 means there is no room row, and the
+	// panel renders NOTHING (never auto-mints a code for a Mandiri session).
 	useEffect(() => {
 		let cancelled = false;
 		let timer: ReturnType<typeof setTimeout> | null = null;
@@ -45,14 +46,7 @@ export function RoomPanel({ chatId }: { chatId: string }) {
 					return;
 				}
 				if (res.status === 404) {
-					const created = await fetch("/api/room/create", {
-						method: "POST",
-						headers: { "content-type": "application/json" },
-						body: JSON.stringify({ chatId }),
-					});
-					const data = await created.json().catch(() => ({})) as { code?: string; error?: string };
-					if (!created.ok || !data.code) { if (!cancelled) setError(data.error || "Could not create room"); return; }
-					if (!cancelled) setCode(data.code);
+					if (!cancelled) { setCode(null); setState(null); }
 					return;
 				}
 				const body = await res.json().catch(() => ({})) as { error?: string };
@@ -82,6 +76,9 @@ export function RoomPanel({ chatId }: { chatId: string }) {
 		} catch { /* ignore */ }
 	};
 
+	// No room row → no chip, no panel, no code (only audience=room with a
+	// live room shows a code).
+	if (!code) return null;
 	const total = state?.guests.length ?? 0;
 	return (
 		<>
@@ -114,7 +111,7 @@ export function RoomPanel({ chatId }: { chatId: string }) {
 								<button type="button" onClick={() => void copy()} className="shrink-0 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">{copied ? "Copied" : "Copy"}</button>
 							</div>
 							<div className="text-xs text-muted-foreground" data-testid="room-guests">
-								{total === 0 ? "No guests yet" : `${total} guest${total === 1 ? "" : "s"}: ${state.guests.map((g) => g.name).join(", ")}`}
+								{total === 0 ? "Belum ada peserta" : `${total} peserta: ${state.guests.map((g) => g.name).join(", ")}`}
 							</div>
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
 								<span data-testid="room-answered">{state.answeredCount} / {total} answered</span>

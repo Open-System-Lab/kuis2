@@ -12,15 +12,15 @@ import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
-import { ModeSwitch, storeSessionMode, type SessionMode } from "@/components/mode-switch";
+import { AudienceSwitch, readStoredSessionAudience, storeSessionAudience } from "@/components/audience-switch";
+import { ModelControl } from "@/components/model-picker";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
-import { StatsBar } from "@/components/stats-bar";
 import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
-import type { ChatSettings, GraphSnapshot } from "@/src/core";
+import type { ChatAudience, ChatSettings, GraphSnapshot } from "@/src/core";
 
 /** The draft's pick set (owner round 10): the SAME shape the home pick
  *  bar lifts — resolved nodes as the learner SAW them at pick time. */
@@ -53,6 +53,7 @@ export async function startDraftSession(
 	picks?: readonly DraftPick[],
 	starter = new SessionStarter(),
 	settingsIdentity?: string,
+	audience: ChatAudience = "solo",
 ): Promise<string | null> {
 	const t = text.trim();
 	if (!t) return null;
@@ -60,10 +61,14 @@ export async function startDraftSession(
 	// from the pick bar creates its session WITH the graph context — the
 	// same contract as the home screen's practice send (the marker with
 	// [id] name: statement lines, target validation's truth set).
+	// Audience is its own flag at creation (two-axis model), never derived.
 	return starter.start(
-		mode === "practice"
-			? { title: t, kind: "practice", ...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}) }
-			: { title: t },
+		{
+			title: t,
+			...(mode === "practice" ? { kind: "practice" as const } : {}),
+			audience,
+			...(mode === "practice" && picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}),
+		},
 		fetchLike,
 		settingsIdentity,
 	);
@@ -81,7 +86,8 @@ export function DraftShell({
 	onSend,
 	startError = false,
 	setupCta,
-	modeSwitch,
+	audienceSwitch,
+	extraTools,
 	mode = "teach",
 	picks = [],
 	onOpenPicker,
@@ -97,8 +103,10 @@ export function DraftShell({
 	 *  created session carries kind:"practice" and the copy changes
 	 *  (the practice agent opens; no probing). */
 	mode?: "teach" | "practice";
-	/** Belajar mandiri | Mode presenter switch rendered above the composer. */
-	modeSwitch?: ReactNode;
+	/** Mandiri | Presenter pill FLOATING above the composer (never embedded). */
+	audienceSwitch?: ReactNode;
+	/** Extra controls inside the composer row (admin model picker). */
+	extraTools?: ReactNode;
 	/** The first-run CTA (fix wave chunk B): the same "Set up your models"
 	 *  affordance home carries, rendered above the draft shell — passed by
 	 *  NewSession, which owns the configured state and the SetupDialog. */
@@ -197,7 +205,8 @@ export function DraftShell({
 						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
 						<div className="bg-background pb-[max(1rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 							<div className={DOCK}>
-								{/* Mode switch: Belajar mandiri (practice) | Mode presenter (teach). */}
+								{/* Belajar dengan: Mandiri | Presenter — floating above the composer. */}
+								{audienceSwitch && <div className="mb-2 flex justify-center">{audienceSwitch}</div>}
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
 										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
@@ -222,13 +231,13 @@ export function DraftShell({
 										// flight.
 										placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
 										attach={false}
-										/>
+										// Mic + model controls INSIDE the single rounded composer row.
+										tools={<>
+											<DictationBar dictation={dictation} />
+											{extraTools}
+										</>}
+									/>
 								</div>
-								<StatsBar
-									leadingSlot={modeSwitch}
-									dictationSlot={<DictationBar dictation={dictation} />}
-									turns={[]}
-								/>
 							</div>
 						</div>
 					</div>
@@ -252,12 +261,20 @@ export function DraftShell({
 	);
 }
 
-export function NewSession({ initialConfigured, mode: initialMode = "teach" }: { initialConfigured: boolean; mode?: "teach" | "practice" }) {
+export function NewSession({ initialConfigured, mode: initialMode = "teach", initialAudience }: { initialConfigured: boolean; mode?: "teach" | "practice"; initialAudience?: ChatAudience }) {
 	const router = useRouter();
-	const [mode, setMode] = useState<SessionMode>(initialMode);
-	const changeMode = (next: SessionMode) => {
-		setMode(next);
-		storeSessionMode(next);
+	// The draft's kind comes from the sidebar door (Teaching | Practice); the
+	// composer's toggle writes AUDIENCE only (Mandiri | Presenter).
+	const [mode] = useState<"teach" | "practice">(initialMode);
+	const [audience, setAudienceState] = useState<ChatAudience>(initialAudience ?? "solo");
+	useEffect(() => {
+		if (initialAudience) return;
+		const stored = readStoredSessionAudience();
+		if (stored) setAudienceState(stored);
+	}, [initialAudience]);
+	const changeAudience = (next: ChatAudience) => {
+		setAudienceState(next);
+		storeSessionAudience(next);
 	};
 	const isAdmin = useIsAdmin();
 	const [text, setText] = useState("");
@@ -335,7 +352,7 @@ export function NewSession({ initialConfigured, mode: initialMode = "teach" }: {
 		setBusy(true);
 		setStartError(false);
 		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, mode === "practice" ? picksRef.current : undefined,
-			starterRef.current, JSON.stringify(catalog?.slots.strong))
+			starterRef.current, JSON.stringify(catalog?.slots.strong), audience)
 			.then((target) => {
 				if (target) router.push(target);
 				else { startingRef.current = false; setBusy(false); }
@@ -345,7 +362,7 @@ export function NewSession({ initialConfigured, mode: initialMode = "teach" }: {
 				setBusy(false);
 				setStartError(err instanceof Error && err.message ? err.message : OPENING_PROMPT_FAILURE);
 			});
-	}, [router, configured, zeroKeys, catalog, mode]);
+	}, [router, configured, zeroKeys, catalog, mode, audience]);
 
 	return (
 		<>
@@ -356,7 +373,8 @@ export function NewSession({ initialConfigured, mode: initialMode = "teach" }: {
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
-				modeSwitch={<ModeSwitch mode={mode} onChange={changeMode} compact />}
+				audienceSwitch={<AudienceSwitch audience={audience} onChange={changeAudience} testId="new-session-audience-switch" />}
+				extraTools={isAdmin ? <ModelControl /> : undefined}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}

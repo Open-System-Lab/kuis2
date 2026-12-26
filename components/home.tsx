@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./plugin-surfaces";
-import { CornerDownLeftIcon, DumbbellIcon, PresentationIcon } from "lucide-react";
+import { CornerDownLeftIcon } from "lucide-react";
 import { GraphView } from "@/components/graph-view";
 import { MinimalHome } from "@/components/minimal-home";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -15,15 +15,13 @@ import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
-import { StatsBar } from "@/components/stats-bar";
-import { ModeSwitch } from "@/components/mode-switch";
+import { AudienceSwitch, readStoredSessionAudience, storeSessionAudience } from "@/components/audience-switch";
+import { ModelControl } from "@/components/model-picker";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { PathInput } from "@/components/path-input";
 import { SessionStarter } from "@/components/start-session";
 import { useIsAdmin } from "@/components/admin-context";
-import type { TurnUsage } from "@/src/core";
-
-const MODE_KEY = "kuis2.mode";
+import type { ChatAudience } from "@/src/core";
 
 /**
  * Home — the knowledge graph is the main view, full-bleed edge to edge
@@ -101,24 +99,20 @@ export function Home({
 		}
 	}, [dictation.active, controller]);
 
-	/* PRACTICE MODE (owner, 2026-10-04): the graph composer's teach |
-	 *  practice switch — practice creates a kind:"practice" session and
-	 *  may carry proposition picks from the chain table (the chip above
-	 *  the composer opens the picker; the picks seed the opening prompt).
-	 *  Not enforcing any input format — the picks are a convenience. */
-	const [mode, setModeState] = useState<"teach" | "practice">("teach");
-	// Mode persists for the browser session (sessionStorage), so a reload
-	// or return to home keeps the chosen mode; read after mount to avoid
+	/* BELAJAR DENGAN (two-axis model): home is the Diajarkan draft (sidebars
+	 *  pick Teaching/Practice); the toggle writes AUDIENCE only — Mandiri
+	 *  (solo) or Presenter (room) — never kind. */
+	const [audience, setAudienceState] = useState<ChatAudience>("solo");
+	// Persists for the browser session (sessionStorage), so a reload or
+	// return to home keeps the chosen audience; read after mount to avoid
 	// an SSR hydration mismatch.
 	useEffect(() => {
-		try {
-			const stored = window.sessionStorage.getItem(MODE_KEY);
-			if (stored === "practice" || stored === "teach") setModeState(stored);
-		} catch {}
+		const stored = readStoredSessionAudience();
+		if (stored) setAudienceState(stored);
 	}, []);
-	const setMode = (next: "teach" | "practice") => {
-		setModeState(next);
-		try { window.sessionStorage.setItem(MODE_KEY, next); } catch {}
+	const setAudience = (next: ChatAudience) => {
+		setAudienceState(next);
+		storeSessionAudience(next);
 	};
 	const [practiceProps, setPracticeProps] = useState<{ id: string; name: string; statement: string }[]>([]);
 	const [chainSelectOpen, setChainSelectOpen] = useState(false);
@@ -174,7 +168,7 @@ export function Home({
 			// chains among them); the prompt stays the learner's own words.
 			const target = await starterRef.current.start({
 				title: t,
-				...(mode === "practice" ? { kind: "practice" } : {}),
+				audience,
 				...(practiceProps.length > 0 ? { graphContext: { propositions: practiceProps } } : {}),
 			}, fetch, JSON.stringify(catalog?.slots.strong));
 			router.push(target);
@@ -232,15 +226,17 @@ export function Home({
 			    px-4) so nothing shifts when a session starts (owner). */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] narrow:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4 narrow:px-2.5">
+					{/* Belajar dengan — the floating Mandiri | Presenter pill above
+					    the composer (never embedded in the composer row). */}
+					<div className="mb-2 flex justify-center">
+						<AudienceSwitch audience={audience} onChange={setAudience} testId="home-audience-switch" />
+					</div>
 					{/* The pick bar (owner vision, 2026-10-04): the chain
 					    table's selection is PERSISTENT — picked
-					    propositions show here as a count + Clear in EITHER
-					    mode (it survives mode switches; only a practice
-					    send consumes it). Practice mode with nothing picked
-					    shows the pick HINT so the affordance is discoverable;
-					    teaching mode with nothing picked renders nothing. */}
+					    propositions show here as a count + Clear; only a
+					    send consumes them. */}
 					<ComposerActions
-						picker={(practiceProps.length > 0 || mode === "practice") && (
+						picker={practiceProps.length > 0 && (
 							<NodePickerControl
 								count={practiceProps.length}
 								onOpen={() => setChainSelectOpen(true)}
@@ -297,10 +293,16 @@ export function Home({
 								void start();
 							}
 						}}
-						placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
+						placeholder="What do you want to learn?"
 						autoFocus
 						className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 					/>
+					{/* Mic + model controls INSIDE the single rounded composer
+					    row (owner composer shot) — no stacked bar below. */}
+					<div data-testid="composer-tools" className="flex min-w-0 shrink-0 items-center gap-1.5 pb-1.5">
+						<DictationBar dictation={dictation} />
+						{isAdmin && <ModelControl />}
+					</div>
 					{/* No tooltip on the start square — the ↵ glyph is the
 					    affordance (owner, subtlety round 2026-09-25). */}
 					<button
@@ -311,16 +313,7 @@ export function Home({
 					>
 						<CornerDownLeftIcon className="size-5" />
 					</button>
-					</form>
-					{/* Same as the chat view's under-composer stats bar (owner) — no
-					    session yet, so the LEFT side renders nothing (wave 7 sweep)
-					    while the RIGHT keeps the strong-slot control (fix wave: the
-					    pills write /api/settings/models). */}
-					<StatsBar
-						leadingSlot={<ModeSwitch mode={mode} onChange={setMode} compact testId="home-mode-switch" />}
-						dictationSlot={<DictationBar dictation={dictation} />}
-						turns={[] as TurnUsage[]}
-					/>
+				</form>
 				</div>
 			</div>
 

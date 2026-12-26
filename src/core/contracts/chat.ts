@@ -18,6 +18,10 @@ import type { EmissionStats } from "./graph.ts";
  * graph writes. Reading an absent kind does not require a record migration. */
 export type ChatKind = "teach" | "practice";
 
+/** Session audience: solo (the composer's Mandiri) or room (Presenter).
+ * An independent axis from kind — all four combinations exist. */
+export type ChatAudience = "solo" | "room";
+
 /** One persisted native session under data/chats/<id>.json. Messages retain
  * native agent history; transcript rendering groups them into a separate view.
  * Usage, images, plan state and side conversations are session-owned records. */
@@ -316,6 +320,8 @@ export interface ChatSummary {
  * busy means a native conversation turn is in flight; detached background
  * jobs do not make the session busy. These flags are not persisted status. */
 export interface ChatListItem extends ChatSummary {
+	/** solo | room — read from the session's chats row, never from kind. */
+	audience?: ChatAudience;
 	busy: boolean;
 	/** True while background context compaction holds the chat's model gate.
 	 * Supplied by the live compaction registry, not by saved compaction markers. */

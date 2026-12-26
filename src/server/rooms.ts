@@ -108,6 +108,7 @@ export function roomDb(): DatabaseSync {
 			chat_id TEXT PRIMARY KEY,
 			host_id TEXT NOT NULL,
 			kind TEXT NOT NULL DEFAULT 'teaching',
+			audience TEXT NOT NULL DEFAULT 'solo',
 			created_at INTEGER NOT NULL
 		);
 		CREATE TABLE IF NOT EXISTS guests (
@@ -172,6 +173,7 @@ export function roomDb(): DatabaseSync {
 	`);
 	dbSingleton = db;
 	try { db.exec("ALTER TABLE questions ADD COLUMN resolved_at INTEGER"); } catch { /* already present */ }
+	try { db.exec("ALTER TABLE chats ADD COLUMN audience TEXT NOT NULL DEFAULT 'solo'"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE rooms ADD COLUMN host_id TEXT"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE rooms ADD COLUMN last_activity_at INTEGER"); } catch { /* already present */ }
 	try { db.exec("ALTER TABLE hosts ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'"); } catch { /* already present */ }
@@ -209,6 +211,11 @@ export function roomDb(): DatabaseSync {
 				.run(id, kind, Date.now());
 		}
 	} catch { /* no chats dir yet */ }
+	// Audience migration (two-axis model): a chat with a LIVE room row is a
+	// room session; everything else is solo. Keyed on the rooms table, never
+	// on kind — an old teach chat whose room the 24 h sweep deleted has no
+	// joinable code left, so it opens as solo.
+	db.exec("UPDATE chats SET audience = 'room' WHERE chat_id IN (SELECT chat_id FROM rooms)");
 	// Demo break-glass host row is retired; env KUIS2_HOST_PASSWORD login still works without a hosts row.
 	return db;
 }
@@ -324,18 +331,32 @@ function grantAdmin(hostId: string): void {
 	roomDb().prepare("UPDATE rooms SET host_id = ? WHERE host_id = 'breakglass'").run(hostId);
 }
 
-export interface ChatOwner { hostId: string; kind: "teaching" | "practice" }
+export type ChatAudience = "solo" | "room";
+export interface ChatOwner { hostId: string; kind: "teaching" | "practice"; audience: ChatAudience }
 
 export function chatOwnership(chatId: string): ChatOwner | null {
-	const r = roomDb().prepare("SELECT host_id, kind FROM chats WHERE chat_id = ?").get(chatId) as Record<string, unknown> | undefined;
-	return r ? { hostId: String(r.host_id), kind: r.kind === "practice" ? "practice" : "teaching" } : null;
+	const r = roomDb().prepare("SELECT host_id, kind, audience FROM chats WHERE chat_id = ?").get(chatId) as Record<string, unknown> | undefined;
+	return r ? { hostId: String(r.host_id), kind: r.kind === "practice" ? "practice" : "teaching", audience: r.audience === "room" ? "room" : "solo" } : null;
 }
 
-export function setChatOwner(chatId: string, hostId: string, kind: "teaching" | "practice"): boolean {
+/** Session audience at creation: solo (learn alone) or room (presenter-led). */
+export function chatAudience(chatId: string): ChatAudience {
+	return chatOwnership(chatId)?.audience ?? "solo";
+}
+
+export function setChatOwner(chatId: string, hostId: string, kind: "teaching" | "practice", audience: ChatAudience = "solo"): boolean {
 	const existing = chatOwnership(chatId);
 	if (existing) return existing.hostId === hostId;
-	roomDb().prepare("INSERT OR IGNORE INTO chats (chat_id, host_id, kind, created_at) VALUES (?, ?, ?, ?)").run(chatId, hostId, kind, Date.now());
+	roomDb().prepare("INSERT OR IGNORE INTO chats (chat_id, host_id, kind, audience, created_at) VALUES (?, ?, ?, ?, ?)").run(chatId, hostId, kind, audience === "room" ? "room" : "solo", Date.now());
 	return chatOwnership(chatId)?.hostId === hostId;
+}
+
+/** Solo -> room promotion: set the flag with the room row in the caller (createRoom). */
+export function setChatAudience(chatId: string, hostId: string, audience: ChatAudience): boolean {
+	const existing = chatOwnership(chatId);
+	if (!existing || existing.hostId !== hostId) return false;
+	roomDb().prepare("UPDATE chats SET audience = ? WHERE chat_id = ?").run(audience === "room" ? "room" : "solo", chatId);
+	return true;
 }
 
 export function hostOwnsChat(chatId: string, hostId: string): boolean {
@@ -445,13 +466,14 @@ export function createRoom(chatId: string, hostId = "breakglass"): { ok: true; r
 	const ownership = chatOwnership(chatId);
 	if (ownership && ownership.hostId !== hostId) return { ok: false, status: 403, error: "Not your session" };
 	if (!ownership) {
-		if (!setChatOwner(chatId, hostId, rec.kind === "practice" ? "practice" : "teaching")) {
+		if (!setChatOwner(chatId, hostId, rec.kind === "practice" ? "practice" : "teaching", "room")) {
 			return { ok: false, status: 403, error: "Not your session" };
 		}
 	}
 	const existing = getRoomByChat(chatId);
 	if (existing) {
 		if (existing.hostId && existing.hostId !== hostId) return { ok: false, status: 403, error: "Not your session" };
+		setChatAudience(chatId, hostId, "room");
 		if (!existing.hostId) {
 			roomDb().prepare("UPDATE rooms SET host_id = ? WHERE code = ?").run(hostId, existing.code);
 			return { ok: true, room: { ...existing, hostId } };
@@ -463,6 +485,9 @@ export function createRoom(chatId: string, hostId = "breakglass"): { ok: true; r
 	}
 	const room: Room = { code: newCode(), chatId, hostId, createdAt: Date.now() };
 	roomDb().prepare("INSERT INTO rooms (code, chat_id, host_id, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?)").run(room.code, room.chatId, room.hostId, room.createdAt, room.createdAt);
+	// The flag lands with the row: starting a room is the one explicit
+	// solo -> room promotion, and the sweep clears both together.
+	setChatAudience(chatId, hostId, "room");
 	return { ok: true, room };
 }
 
@@ -1201,6 +1226,8 @@ export function sweepExpiredRooms(now = Date.now()): SweepResult {
 		deleted.questions += Number(db.prepare("DELETE FROM questions WHERE code = ?").run(room.code).changes);
 		deleted.guests += Number(db.prepare("DELETE FROM guests WHERE code = ?").run(room.code).changes);
 		deleted.rooms += Number(db.prepare("DELETE FROM rooms WHERE code = ?").run(room.code).changes);
+		// The audience flag dies with the room row: no joinable code left.
+		db.prepare("UPDATE chats SET audience = 'solo' WHERE chat_id = ?").run(room.chat_id);
 	}
 	const result: SweepResult = {
 		timestamp: new Date(now).toISOString(),
