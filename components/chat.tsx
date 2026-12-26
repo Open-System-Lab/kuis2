@@ -1902,8 +1902,8 @@ export function Chat({
 						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
 							{messages.length === 0 && !busy && (
 								<ConversationEmptyState
-									title="New session"
-									description="The teacher will open by probing what you already know."
+									title="Sesi baru"
+									description="AI akan membuka dengan menanyakan apa yang sudah kamu pahami."
 								/>
 							)}
 

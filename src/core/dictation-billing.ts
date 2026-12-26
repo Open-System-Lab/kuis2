@@ -37,13 +37,13 @@ export interface DictationCopy {
 }
 
 export const DICTATION_COPY_ID: DictationCopy = {
-	control: "Dictation",
+	control: "Dikte",
 	recording: "Mendengarkan…",
 	stop: "Selesai",
 	cost: "1 menit = 2 kredit",
 	used: (credits) => `Kredit AI terpakai: ${credits}`,
 	wallTitle: "Kredit Anda habis",
-	wallBody: "Isi kredit untuk memakai Dictation.",
+	wallBody: "Isi kredit untuk memakai Dikte.",
 };
 
 export const DICTATION_COPY_EN: DictationCopy = {
