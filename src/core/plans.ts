@@ -56,7 +56,7 @@ export const PLANS: readonly PlanDef[] = [
 export const PRICE_TABLE_COPY = {
 	title: "Paket",
 	note: "Sekali bayar. Kredit tidak hangus.",
-	perTurn: "Makin besar paketnya, makin murah per kredit: Rp 190 → Rp 164 → Rp 141.",
+	perTurn: "Makin besar paketnya, makin murah per kredit: Rp 190 → Rp 163 → Rp 141.",
 	footnote:
 		"1 kredit = 1 balasan AI, termasuk balasan otomatis. Dictation tidak termasuk kuota gratis: 1 menit = 2 kredit. Bayar sekali lewat QRIS, tidak diperpanjang otomatis. Kuota gratis mingguan (teks) dipakai lebih dulu; kredit dipakai saat kuota gratis habis atau untuk Dictation.",
 	cta: "Isi kredit",

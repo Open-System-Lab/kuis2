@@ -48,7 +48,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 			<main className="mx-auto w-full max-w-5xl px-5 pb-16 sm:px-6">
 				<section className="flex flex-col gap-8 py-12 sm:py-16 lg:flex-row lg:items-center lg:gap-12">
 					<div className="min-w-0 flex-1">
-						<p className="text-xs uppercase tracking-widest text-muted-foreground">Kelas &amp; belajar mandiri · Bahasa Indonesia</p>
+						<p className="text-xs uppercase tracking-widest text-muted-foreground">Kelas &amp; belajar mandiri · Antarmuka Bahasa Indonesia</p>
 						<h1 className="mt-3 font-title text-4xl leading-tight tracking-tight sm:text-5xl">
 							Belajar sampai paham, bukan sekadar selesai.
 						</h1>
@@ -236,14 +236,14 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 					<section id="materi" className="scroll-mt-16">
 						<SectionHead num="VI.">Materi</SectionHead>
 						<p className="mt-4 max-w-2xl text-base text-muted-foreground">
-							<strong className="font-medium text-foreground">Unggah materi</strong> — kirim PDF, dokumen Office/OpenDocument, teks/Markdown/CSV/JSON, gambar, atau berkas kode lewat tombol lampiran di composer (hingga 25 MB per berkas). Berkas disimpan di Cloudflare R2 dan dirujuk agen sebagai bahan pelajaran.
+							<strong className="font-medium text-foreground">Unggah materi</strong> — kirim PDF, dokumen Office/OpenDocument, teks/Markdown/CSV/JSON, gambar, atau berkas kode lewat tombol lampiran di kotak tulis (hingga 25 MB per berkas). Berkas disimpan di Cloudflare R2 dan dirujuk agen sebagai bahan pelajaran.
 						</p>
 					</section>
 
 					<section id="harga" className="scroll-mt-16">
 						<SectionHead num="VII.">Harga</SectionHead>
 						<p className="mt-3 max-w-2xl text-muted-foreground">
-							Paket kredit prabayar, sekali bayar lewat QRIS. <Link href="/harga" className="underline underline-offset-2">Halaman paket</Link>.
+							Paket kredit prabayar, sekali bayar lewat QRIS. <Link href="/harga" className="underline underline-offset-2">Lihat halaman paket</Link>.
 						</p>
 						<div className="mt-5 max-w-2xl">
 							<PricingList checkoutReady={checkoutReady} />
@@ -254,7 +254,7 @@ export function Landing({ checkoutReady = false }: { checkoutReady?: boolean }) 
 						<SectionHead num="VIII.">Privasi</SectionHead>
 						<p className="mt-3 max-w-2xl text-muted-foreground">Peserta tanpa akun dan tanpa email; nama cukup panggilan.</p>
 						<p className="mt-2 max-w-2xl text-muted-foreground">
-							Data jawaban peserta dihapus otomatis 24 jam setelah aktivitas terakhir ruang. Pertanyaan dan penjelasan pelajaran tetap di riwayat presenter selama akun aktif. Berkas yang diunggah presenter disimpan di Cloudflare R2. Data peserta tidak dikirim ke Google.
+							Data jawaban peserta dihapus otomatis 24 jam setelah aktivitas terakhir ruang. Pertanyaan dan penjelasan pelajaran tetap di riwayat presenter selama akun aktif. Berkas yang diunggah disimpan di Cloudflare R2. Data peserta tidak dikirim ke Google.
 						</p>
 						<p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
 							<Link href="/privasi" className="underline underline-offset-2">Privasi</Link>

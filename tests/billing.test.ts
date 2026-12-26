@@ -105,7 +105,7 @@ test("price table: prepaid packs match marketing copy (Gratis, Paket 1/2/3)", ()
 	assert.equal(PRICE_TABLE_COPY.title, "Paket");
 	assert.equal(PRICE_TABLE_COPY.note, "Sekali bayar. Kredit tidak hangus.");
 	assert.equal(PRICE_TABLE_COPY.cta, "Isi kredit");
-	assert.match(PRICE_TABLE_COPY.perTurn, /Rp 190 → Rp 164 → Rp 141/);
+	assert.match(PRICE_TABLE_COPY.perTurn, /Rp 190 → Rp 163 → Rp 141/);
 	const all = JSON.stringify(publicPlans()) + JSON.stringify(publicPriceCopy());
 	// Copy purge list (t_f27847c4): no Sekolah, no subscriptions, no vendor/PPN/bare "tanpa batas".
 	assert.doesNotMatch(all, /sekolah|hubungi kami/i);
