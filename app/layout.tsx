@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
 						<SidebarProvider>
 							<ActivityProvider>
-								<AppShell>{children}</AppShell>
+								<AppShell authed={!!hostId}>{children}</AppShell>
 							</ActivityProvider>
 						</SidebarProvider>
 					</AppearanceProvider>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PlanDef } from "@/src/core";
+import { PLANS, PRICE_TABLE_COPY, type PlanDef } from "@/src/core";
 
 interface PricePayload {
 	checkoutReady?: boolean;
@@ -51,8 +51,10 @@ export function CheckoutButton({ plan, label = "Isi kredit", className }: { plan
 }
 
 /** Prepaid credit-pack table (t_f27847c4/paket-copy-v2-nosekolah.md §1), copy
- * from src/core/plans.ts. Hidden until DOKU checkout is configured
- * (checkoutReady from /api/limits) so no dead button or pre-gate price shows. */
+ * from src/core/plans.ts. The pack list always renders (marketing: the price
+ * list must never disappear); only the checkout buttons are gated on
+ * checkoutReady from /api/limits — disabled + "Checkout belum aktif" until
+ * DOKU checkout is configured. */
 export function PriceTable() {
 	const [data, setData] = useState<PricePayload | null>(null);
 	useEffect(() => {
@@ -61,9 +63,9 @@ export function PriceTable() {
 			.then((payload: PricePayload | null) => setData(payload))
 			.catch(() => {});
 	}, []);
-	if (!data?.checkoutReady || !data.plans || !data.priceCopy) return null;
-	const plans = data.plans;
-	const copy = data.priceCopy;
+	const plans = data?.plans ?? PLANS;
+	const copy = data?.priceCopy ?? PRICE_TABLE_COPY;
+	const checkoutReady = data?.checkoutReady === true;
 	return (
 		<section id="harga" className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg" aria-label={copy.title}>
 			<h2 className="font-title text-lg tracking-tight">{copy.title}</h2>
@@ -80,7 +82,7 @@ export function PriceTable() {
 					{plans.map((plan) => (
 						<tr key={plan.id} className="border-t border-border">
 							<td className="py-2 text-sm font-medium text-foreground">{plan.name}</td>
-							<td className="py-2 text-right text-sm text-muted-foreground">{plan.priceLabel}</td>
+							<td className="py-2 text-right text-sm tabular-nums text-muted-foreground">{plan.priceLabel}</td>
 							<td className="py-2 pl-3 text-right text-xs text-muted-foreground">{plan.turns === null ? plan.tagline : `${plan.turns} kredit`}</td>
 						</tr>
 					))}
@@ -92,7 +94,13 @@ export function PriceTable() {
 					.map((plan) => (
 						<div key={plan.id} className="flex items-center justify-between gap-2">
 							<span className="text-xs text-muted-foreground">{plan.name} · {plan.priceLabel}</span>
-							<CheckoutButton plan={plan} label={copy.cta} className="min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50" />
+							{checkoutReady ? (
+								<CheckoutButton plan={plan} label={copy.cta} className="min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50" />
+							) : (
+								<button type="button" disabled className="min-h-9 cursor-not-allowed rounded-md border border-border px-3 text-sm text-muted-foreground opacity-70">
+									Checkout belum aktif
+								</button>
+							)}
 						</div>
 					))}
 			</div>

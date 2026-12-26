@@ -111,6 +111,9 @@ export function hostSession(req: Request): HostCookieSession | null {
 
 /** Public paths: login, the legacy auth tombstones (410), guest join/room/answer. */
 export function isPublicPath(pathname: string): boolean {
+	// Logged-out landing + pricing list (no host data; app/page.tsx renders the
+	// app only when a valid host cookie is present).
+	if (pathname === "/" || pathname === "/harga" || pathname === "/pricing") return true;
 	if (pathname === "/login" || pathname === "/signup" || pathname === "/join" || pathname.startsWith("/join/")) return true;
 	if (pathname === "/privasi" || pathname === "/ketentuan" || pathname === "/source") return true;
 	if (pathname === "/robots.txt") return true;
