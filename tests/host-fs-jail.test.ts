@@ -76,10 +76,10 @@ test("every file tool refuses escapes and other hosts' paths (read/ls/find/grep)
 	// Harness surface: the product exposes read-only file tools only — no write,
 	// patch or shell tool exists in either agent registry (asserted below).
 	const { createProberTools, createTeacherTools } = await import("../src/agent/tools.ts");
-	const run = async (tool: { execute?: (id: string, params: unknown, signal?: AbortSignal) => Promise<{ isError?: boolean; content: { type: string; text?: string }[] }> }, params: unknown) => {
+	const run = async (tool: import("@earendil-works/pi-agent-core").AgentTool<any, any>, params: unknown) => {
 		try {
-			const result = await tool.execute!("c", params, new AbortController().signal);
-			return { isError: result.isError === true, text: result.content.map((c) => c.text ?? "").join("\n") };
+			const result = await tool.execute!("c", params, new AbortController().signal) as unknown as { isError?: boolean; content?: { type?: string; text?: string }[] };
+			return { isError: result.isError === true, text: (result.content ?? []).map((c) => (c.type === "text" ? c.text ?? "" : "")).join("\n") };
 		} catch (error) {
 			return { isError: true, text: error instanceof Error ? error.message : String(error) };
 		}
