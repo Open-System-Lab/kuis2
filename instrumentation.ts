@@ -13,6 +13,11 @@ export async function register() {
 			try {
 				const { startRoomSweep } = await import("./src/server/rooms.ts");
 				startRoomSweep();
+				const { sweepExpiredUploads } = await import("./src/server/uploads.ts");
+				const sweepUploads = () => sweepExpiredUploads().then((n) => { if (n > 0) console.info(`[uploads-sweep] removed ${n} expired upload(s)`); })
+					.catch((error) => console.error("[uploads-sweep] failed:", error instanceof Error ? error.message : error));
+				void sweepUploads();
+				setInterval(() => { void sweepUploads(); }, 3600 * 1000).unref?.();
 			} catch (error) {
 				console.error("[kuis2-sweep] failed to start:", error);
 			}

@@ -40,7 +40,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 
 const { resolveGoogleHost } = await import("../src/server/rooms.ts");
 const { makeHostCookieValue } = await import("../src/server/room-auth.ts");
-const { createUpload, getUploadForHost, readUploadBytes, MAX_UPLOAD_BYTES } = await import("../src/server/uploads.ts");
+const { createUpload, getUploadForHost, readUploadBytes, sweepExpiredUploads, MAX_UPLOAD_BYTES } = await import("../src/server/uploads.ts");
 const { runHostFileScope } = await import("../src/agent/tools/file-access.ts");
 const { readUploadSource } = await import("../src/agent/tools/fs-shared.ts");
 const uploadRoute = await import("../app/api/uploads/route.ts");
@@ -113,4 +113,13 @@ test("agent read seam only opens uploads inside the owning host's file scope", a
 	assert.equal(Buffer.from(bytes.bytes).toString(), "host A doc");
 	await assert.rejects(() => runHostFileScope({ hostId: B.id, root: rootB }, () => readUploadSource(rec.id)), /Upload not found/);
 	assert.equal(Buffer.from(await readUploadBytes(rec)).toString(), "host A doc");
+});
+
+test("uploads are deleted from R2 + table 24 h after upload", async () => {
+	const rec = await createUpload(A.id, { name: "old.txt", bytes: Buffer.from("stale") });
+	assert.equal(await sweepExpiredUploads(Date.now() - 1000), 0, "fresh uploads survive");
+	const cutoff = Date.now() + 25 * 3600 * 1000;
+	await sweepExpiredUploads(cutoff);
+	assert.equal(getUploadForHost(A.id, rec.id), null);
+	assert.equal([...objects.keys()].some((k) => k.endsWith("/old.txt")), false, "R2 object removed");
 });

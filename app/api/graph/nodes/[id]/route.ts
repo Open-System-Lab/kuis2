@@ -1,4 +1,4 @@
-import { deleteGraphNode } from "@/src/server";
+import { deleteGraphNode, graphViewForHost, hostRequired, requestHostId } from "@/src/server";
 
 /**
  * DELETE /api/graph/nodes/[id] — single-node deletion, FULL DEATH (owner
@@ -17,8 +17,14 @@ import { deleteGraphNode } from "@/src/server";
  * synchronous end to end — nothing interleaves. The response carries what
  * was removed plus the new graphRevision (the refetch signal).
  */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+	const hostId = requestHostId(req);
+	if (!hostId) return hostRequired();
 	const { id } = await params;
+	// Host-scoped: another host's node (or a nonexistent id) is 404, never deleted.
+	if (!graphViewForHost(hostId).nodes.some((node) => node.id === id)) {
+		return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+	}
 	const outcome = deleteGraphNode(id);
 	if (!outcome.ok) {
 		return Response.json({ error: outcome.error, code: outcome.code }, { status: outcome.status });

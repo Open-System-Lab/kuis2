@@ -149,6 +149,22 @@ export async function createUpload(hostId: string, input: { name: string; bytes:
 	return { id, hostId, name, mime, ext, size: input.bytes.byteLength, r2Key, createdAt };
 }
 
+/** Retention: uploads are removed from R2 and rooms.db 24 h after upload. */
+export const UPLOAD_RETENTION_MS = 24 * 3600 * 1000;
+export async function sweepExpiredUploads(now = Date.now()): Promise<number> {
+	const cutoff = now - UPLOAD_RETENTION_MS;
+	const rows = uploadsDb().prepare("SELECT r2_key FROM uploads WHERE created_at < ?").all(cutoff) as { r2_key?: unknown }[];
+	let removed = 0;
+	for (const row of rows) {
+		const key = String(row.r2_key ?? "");
+		if (!key) continue;
+		await r2Delete(key);
+		uploadsDb().prepare("DELETE FROM uploads WHERE r2_key = ?").run(key);
+		removed++;
+	}
+	return removed;
+}
+
 export function getUploadForHost(hostId: string, id: string): UploadRecord | null {
 	const row = uploadsDb().prepare("SELECT * FROM uploads WHERE id = ? AND host_id = ?").get(id, hostId) as Record<string, unknown> | undefined;
 	return row ? rowToRecord(row) : null;
