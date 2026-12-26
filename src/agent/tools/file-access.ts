@@ -1,5 +1,28 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+/** Per-host filesystem jail. Every agent file tool call runs inside one
+ *  turn's host scope (set in the server composition root from the chat's
+ *  owning host_id): the scope root replaces the OS home AND becomes the only
+ *  allowed folder, overriding the shared global file-access preference. The
+ *  resolver canonicalises through realpath before the containment check, so a
+ *  symlink inside the host folder cannot escape; the host folder holds only
+ *  that host's uploaded files. */
+export interface HostFileScope {
+	hostId: string;
+	root: string;
+}
+const hostScope = new AsyncLocalStorage<HostFileScope>();
+export function currentHostScope(): HostFileScope | undefined {
+	return hostScope.getStore();
+}
+export function runHostFileScope<T>(scope: HostFileScope, fn: () => T): T {
+	if (!/^[A-Za-z0-9_-]{1,80}$/.test(scope.hostId) || !path.isAbsolute(scope.root) || scope.root.includes("\0")) {
+		throw new Error("Invalid host file scope");
+	}
+	return hostScope.run(scope, fn);
+}
 
 /** Learner-source policy seam, based on lickbot's #157. The server supplies
  * current preferences per operation; agents never import the settings store.
@@ -22,6 +45,8 @@ let currentPolicy: () => FileAccessPolicy = () => OPEN_POLICY;
 export function setFileAccessPolicy(provider: () => FileAccessPolicy): void { currentPolicy = provider; }
 
 export function fileAccessPolicy(): FileAccessPolicy {
+	const scope = currentHostScope();
+	if (scope) return { restricted: true, folders: [scope.root] };
 	let policy: FileAccessPolicy;
 	try { policy = currentPolicy(); }
 	catch { throw new Error("File-access configuration error: preferences cannot be read. Repair File access in Settings → Agent → Tools."); }

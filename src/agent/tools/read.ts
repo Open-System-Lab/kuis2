@@ -3,8 +3,8 @@ import { Type } from "typebox";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute, type ImageFileResult } from "../tool-execute.ts";
-import { resolveSourcePath } from "./fs-shared.ts";
-import { detectSupportedImageMimeTypeFromFile, processImage } from "../image-processing/index.ts";
+import { parseUploadPath, readUploadSource, resolveSourcePath } from "./fs-shared.ts";
+import { detectSupportedImageMimeType, detectSupportedImageMimeTypeFromFile, processImage } from "../image-processing/index.ts";
 
 /**
  * The read tool — sources v0 (2026-09): a Node port of pi's read semantics
@@ -123,9 +123,20 @@ export function createReadTool(model?: ReadModel): AgentTool<typeof readInput> {
 		description: `Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50.0KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete. File access settings and protected-location denials apply; use ls without a path to discover allowed folders when restricted.`,
 		parameters: readInput,
 		execute: serverExecute("read", readInput, async ({ path: rawPath, offset, limit }, { signal }): Promise<string | ImageFileResult> => {
-			const absolute = resolveSourcePath(rawPath);
-			const mime = await detectSupportedImageMimeTypeFromFile(absolute);
-			const buffer = await fs.readFile(absolute, { signal });
+			let buffer: Buffer;
+			let mime: string | null;
+			const uploadId = parseUploadPath(rawPath);
+			if (uploadId) {
+				// Uploaded file: read from the host's R2 prefix via the host-scoped
+				// reader (never a local copy; other hosts' ids refuse).
+				const upload = await readUploadSource(uploadId);
+				buffer = Buffer.from(upload.bytes);
+				mime = detectSupportedImageMimeType(upload.bytes) ?? null;
+			} else {
+				const absolute = resolveSourcePath(rawPath);
+				mime = await detectSupportedImageMimeTypeFromFile(absolute);
+				buffer = await fs.readFile(absolute, { signal });
+			}
 			if (mime) {
 				const processed = await processImage(buffer, mime, { resizeOptions: model?.inputLimits?.images?.resize });
 				signal?.throwIfAborted();

@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE } from "../../../config.ts";
+import { currentHostScope } from "./file-access.ts";
 import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
@@ -180,7 +181,10 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
  *  the CHECKED canonical location for IO, not an unchecked symlink alias.
  *  These path checks are not protection against a hostile concurrent OS user. */
 export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy): string {
-	const home = os.homedir();
+	// Host jail: relative/default paths anchor at the host's own folder, never
+	// the server process home.
+	const scope = currentHostScope();
+	const home = scope ? scope.root : os.homedir();
 	const resolved = !p ? home : p === "~" || p.startsWith("~/") || p.startsWith(`~${path.sep}`)
 		? path.join(home, p.slice(1))
 		: path.resolve(home, p);
@@ -201,6 +205,17 @@ export function sourceSearchRoots(p?: string, policy: ResolvedFileAccessPolicy =
 	if (protectedRoots) notices.push(`Skipped ${protectedRoots} protected allowed folder(s); sensitive-location denials cannot be overridden`);
 	if (!roots.length) throw new Error("Access denied: no accessible allowed folders. Add or repair folders in Settings → Agent → Tools → File access.");
 	return { roots, notices, multiRoot: true };
+}
+
+/** Upload reference seam: `/uploads/<uuid>/<name>` paths resolve through the
+ *  host-scoped R2 reader (server/module installs it; default refuses). */
+export type UploadSourceReader = (id: string) => Promise<{ bytes: Uint8Array; mime: string; name: string }>;
+let uploadReader: UploadSourceReader = async () => { throw new Error("Uploads are not available"); };
+export function setUploadReader(reader: UploadSourceReader): void { uploadReader = reader; }
+export async function readUploadSource(id: string) { return uploadReader(id); }
+export function parseUploadPath(path: string): string | null {
+	const match = /^\/uploads\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/.*)?$/.exec(path);
+	return match ? match[1]! : null;
 }
 
 /** pi's formatSize idiom (50KB prints as "50.0KB"). */

@@ -51,7 +51,7 @@ jobs:
       - name: Next build (standalone)
         env:
           NEXT_PUBLIC_COMPOSER_DICTATION: "1"
-          NEXT_PUBLIC_COMPOSER_ATTACH: "0"
+          NEXT_PUBLIC_COMPOSER_ATTACH: "1"
         run: npm run build
       - name: Curate standalone (static, public, plugin payload, safety refusals)
         run: node scripts/build-server.mjs

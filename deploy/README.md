@@ -83,3 +83,32 @@ release asset `openmastery-<sha>.tar.gz` exists, and `<sha>` is on `main`
 Invalid messages are logged and ignored. The 180s pull timer above stays as the
 fallback; whichever sees the new sha first deploys, and the flock in
 `openmastery-deploy` makes the second a no-op.
+
+## Uploads (Cloudflare R2) + per-host file jail
+
+Uploads are server-proxied to a **private** R2 bucket (no presigned URLs, no
+bucket CORS needed). Browser paperclip/drop → `POST /api/uploads` (host
+cookie) → SigV4 `PutObject` under
+`[S3_PREFIX/]users/<host_id>/uploads/<uuid>/<safe-name>` → `/uploads/<id>/<name>`
+reference inserted in the composer; the agent `read` tool fetches it through
+the same host-scoped server path. `GET /api/uploads/<id>` streams it back to
+the owning host only (other hosts: 404).
+
+Env (server-only, in `/srv/openmastery/env`; never `NEXT_PUBLIC_*`):
+
+| var | meaning |
+| --- | --- |
+| `S3_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` |
+| `S3_BUCKET` | private bucket (`openmastery`) |
+| `S3_REGION` | `auto` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | bucket-scoped R2 token |
+| `S3_PREFIX` | optional key prefix (e.g. `openmastery`) |
+| `UPLOAD_MAX_BYTES` | server-side size cap, default 25 MiB |
+| `NEXT_PUBLIC_COMPOSER_ATTACH=1` | build-time only (CI) to show the paperclip |
+
+Per-host isolation: agent file tools (`read`/`ls`/`find`/`grep`) run under the
+chat owner's host scope — `/data/users/<host_id>/` is the home and the only
+allowed folder; paths canonicalise through `realpath` before containment so
+symlinks and `..` cannot escape, and upload reads verify the `uploads` row's
+`host_id`. State is app-enforced (single Node process/UID, no shell tool in
+the agent registry); `/data/users/<host_id>/` holds only that host's files.

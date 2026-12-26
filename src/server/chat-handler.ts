@@ -30,6 +30,8 @@ import {
 import { runPiTurn } from "./pi/ui-stream.ts";
 import { setFileAccessPolicy } from "../agent/tools/file-access.ts";
 import { fileAccessPolicy } from "./file-access.ts";
+import { withHostFiles } from "./host-files.ts";
+import "./uploads.ts"; // installs the host-scoped upload reader for the agent read tool
 import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
@@ -232,6 +234,20 @@ export async function handleChatRequest(
  * (TurnInput's steer kind appends the marker under the same claim).
  */
 export async function handleChatInput(
+	chatId: string,
+	input: TurnInput,
+	buildAgent?: (opts: AgentBuildOptions & { teaching: boolean }) => TeachingAgent,
+	sideContext: Pick<SideChatService, "snapshot"> = sideChats,
+): Promise<Response> {
+	// Per-host filesystem jail: the turn's agent file tools see only this
+	// host's own folder (/data/users/<host_id>/), never the process home or
+	// another host's data. Resolved from the chat's ownership mapping.
+	const hostId = chatOwnership(chatId)?.hostId ?? getRoomByChat(chatId)?.hostId ?? null;
+	if (!hostId) return runChatInput(chatId, input, buildAgent, sideContext);
+	return withHostFiles(hostId, () => runChatInput(chatId, input, buildAgent, sideContext));
+}
+
+async function runChatInput(
 	chatId: string,
 	input: TurnInput,
 	buildAgent?: (opts: AgentBuildOptions & { teaching: boolean }) => TeachingAgent,
