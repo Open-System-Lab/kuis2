@@ -46,17 +46,24 @@ GitHub-hosted runners cannot reach `46.8.226.197` (the HostVDS security group
 `openmastery-locked` only lets in ebot `168.110.211.212` and tailnet `100.64/10`;
 runners see TCP timeouts on 22/80/443), so the deploy is pulled from the VM:
 
-- `/usr/local/bin/openmastery-autodeploy` follows
-  `https://github.com/Open-System-Lab/openmastery/releases/latest`, extracts the
-  `standalone-<sha>` tag, and runs `/usr/local/bin/openmastery-deploy <sha>` when
-  it differs from `/srv/openmastery/current`.
-- `openmastery-autodeploy.timer` runs it every 60s (oneshot service, journal
-  `openmastery-autodeploy`). A new main push is live within ~1 minute of the
-  standalone workflow publishing its release.
+- `/usr/local/bin/openmastery-autodeploy` lists the repo's releases via the
+  GitHub API and picks the `standalone-<sha>` release with the newest
+  `created_at`, then runs `/usr/local/bin/openmastery-deploy <sha>` when it
+  differs from `/srv/openmastery/current`. (Do not use `/releases/latest`: it
+  lagged and returned an older tag, which caused a rollback during testing.)
+- `openmastery-autodeploy.timer` runs it every 180s (oneshot service, journal
+  `openmastery-autodeploy`); the ntfy receiver is the fast path.
+- `/usr/local/bin/openmastery-deploy` takes a `flock` on
+  `/run/openmastery-deploy.lock` and exits early if the requested sha is
+  already current, so concurrent timer + ntfy deploys serialize instead of
+  fighting; it restarts the service, health-checks `127.0.0.1:3005/login`, and
+  rolls back to the previous release if that fails.
 
-The old workflow step that SSH'd from the runner is gone (it always timed out).
-`VPS_DEPLOY_KEY` and the `deploy` forced-command wrapper remain for manual
-operator deploys over ssh from ebot/tailnet.
+The old workflow step that SSH'd from the runner is gone (it always timed out),
+and the now-unused GitHub secret `VPS_DEPLOY_KEY` was deleted. The
+forced-command wrapper (`om-deploy-wrapper` → `openmastery-deploy`) and the
+operator key on ebot (`~/.ssh/openmastery-deploy`) remain for manual deploys
+over ssh from ebot/tailnet.
 
 ### Push trigger via ntfy.sh
 
@@ -65,5 +72,7 @@ The standalone workflow also POSTs the built sha to the secret topic
 `openmastery-ntfy-receiver.service` on the VM polls that topic every 15s and
 deploys a message only after validating: exactly 7 lowercase hex chars, the
 release asset `openmastery-<sha>.tar.gz` exists, and `<sha>` is on `main`
-(GitHub compare API). Invalid messages are logged and ignored. The 60s pull
-timer above stays as the fallback; whichever sees the new sha first deploys.
+(GitHub compare API, status must be `identical` — the current main tip).
+Invalid messages are logged and ignored. The 180s pull timer above stays as the
+fallback; whichever sees the new sha first deploys, and the flock in
+`openmastery-deploy` makes the second a no-op.
